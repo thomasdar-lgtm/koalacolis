@@ -80,8 +80,8 @@ fun EditScreen(app: AppState, start: Draft) {
             Field(d.name, { d = d.copy(name = it) }, "Nom (facultatif)", placeholder = "Ex. : lot Pokémon pour Julie")
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DirCard(G.In, "Je reçois", !d.outgoing, Modifier.weight(1f)) { d = d.copy(outgoing = false) }
-                DirCard(G.Out, "J'envoie", d.outgoing, Modifier.weight(1f)) { d = d.copy(outgoing = true) }
+                DirCard(G.In, "Je reçois", !d.outgoing, Modifier.weight(1f)) { d = d.copy(outgoing = false, postcode = d.postcode.ifEmpty { app.lastPostcode() }) }
+                DirCard(G.Out, "J'envoie", d.outgoing, Modifier.weight(1f)) { d = d.copy(outgoing = true, postcode = if (d.postcode == app.lastPostcode()) "" else d.postcode) }
             }
             Spacer(Modifier.height(22.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {

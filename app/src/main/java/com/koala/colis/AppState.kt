@@ -45,12 +45,15 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
 
     fun open(id: String) { screen = Screen.Detail(id) }
 
-    fun newParcel() { screen = Screen.Edit(Draft(outgoing = tab == 1, postcode = lastPostcode())) }
+    fun newParcel() { screen = Screen.Edit(Draft(outgoing = tab == 1, postcode = cpFor(tab == 1))) }
 
     fun edit(p: Parcel) { screen = Screen.Edit(Draft(p.id, p.number, p.name, p.outgoing, p.carrier, p.postcode)) }
 
     private val prefs get() = ctx.getSharedPreferences("koalacolis", Context.MODE_PRIVATE)
     fun lastPostcode(): String = prefs.getString("cp", "") ?: ""
+
+    /** Code postal proposé : le tien pour un colis à recevoir ; jamais pour un envoi (celui de l'acheteur, à saisir). */
+    fun cpFor(outgoing: Boolean, given: String = ""): String = if (outgoing) given else given.ifEmpty { lastPostcode() }
 
     fun save(d: Draft) {
         val num = Carrier.clean(d.number)
@@ -59,7 +62,7 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
         // Codes postaux étrangers acceptés : Belgique/Luxembourg 4 chiffres, Pays-Bas « 1234 AB », Portugal « 1234-567 »…
         val cpOk = d.postcode.trim().let { it.length in 3..10 && it.count(Char::isLetterOrDigit) >= 3 }
         if (c.needsCp && !cpOk) { msg("Mondial Relay demande le code postal du destinataire"); return }
-        if (c.needsCp && d.postcode.trim().length == 5) prefs.edit().putString("cp", d.postcode.trim()).apply()
+        if (c.needsCp && !d.outgoing && d.postcode.trim().length == 5) prefs.edit().putString("cp", d.postcode.trim()).apply()
         val id = if (d.id == null) {
             if (Store.state.value.any { it.number == num && !it.archived }) { msg("Ce colis est déjà suivi"); return }
             val p = Parcel(number = num, carrier = c, name = d.name.trim(), outgoing = d.outgoing, postcode = d.postcode.trim())
@@ -80,7 +83,7 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
     }
 
     fun addSuggestion(s: Suggestion) {
-        screen = Screen.Edit(Draft(number = s.number, carrier = s.carrier, outgoing = s.outgoing, postcode = s.postcode.ifEmpty { lastPostcode() }))
+        screen = Screen.Edit(Draft(number = s.number, carrier = s.carrier, outgoing = s.outgoing, postcode = cpFor(s.outgoing, s.postcode)))
     }
 
     fun refresh(id: String) {
@@ -132,7 +135,7 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
                 number = num, name = data.getQueryParameter("nom") ?: "",
                 outgoing = data.getQueryParameter("envoi") != "0",
                 carrier = data.getQueryParameter("transporteur")?.let { t -> Carrier.entries.firstOrNull { it.name.equals(t, true) } },
-                postcode = data.getQueryParameter("cp") ?: lastPostcode(),
+                postcode = cpFor(data.getQueryParameter("envoi") != "0", data.getQueryParameter("cp") ?: ""),
             ))
             return
         }
@@ -141,7 +144,7 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
             val g = ShareParser.parse(text)
             if (g == null) { msg("Aucun numéro de suivi trouvé dans ce partage"); return }
             Store.state.value.firstOrNull { it.number == g.number }?.let { screen = Screen.Detail(it.id); return }
-            screen = Screen.Edit(Draft(number = g.number, carrier = g.carrier, outgoing = tab == 1, postcode = g.postcode.ifEmpty { lastPostcode() }))
+            screen = Screen.Edit(Draft(number = g.number, carrier = g.carrier, outgoing = tab == 1, postcode = cpFor(tab == 1, g.postcode)))
         }
     }
 }

@@ -108,6 +108,8 @@ class ScreenshotTest {
         }
         org.junit.Assert.assertEquals("Lot Dracaufeu pour Julie", draft?.name)
         org.junit.Assert.assertEquals(true, draft?.outgoing)
+        // Envoi : code postal jamais prérempli (celui de l'acheteur)
+        org.junit.Assert.assertEquals("", draft?.postcode)
     }
 
     @Test
