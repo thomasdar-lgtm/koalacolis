@@ -46,6 +46,7 @@ data class Parcel(
 
 object Store {
     private var file: File? = null
+    private var appCtx: Context? = null
     private val _state = MutableStateFlow<List<Parcel>>(emptyList())
     val state: StateFlow<List<Parcel>> = _state
 
@@ -54,6 +55,7 @@ object Store {
         if (file != null) return
         val f = File(ctx.filesDir, "colis.json")
         file = f
+        appCtx = ctx.applicationContext
         _state.value = runCatching { decode(f.readText()) }.getOrDefault(emptyList())
     }
 
@@ -77,6 +79,7 @@ object Store {
         val tmp = File(f.parentFile, f.name + ".tmp")
         tmp.writeText(encode(list))
         tmp.renameTo(f)
+        appCtx?.let { c -> runCatching { ParcelWidget.updateAll(c) } }
     }
 
     fun encode(list: List<Parcel>): String = JSONArray().apply {

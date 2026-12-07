@@ -85,5 +85,19 @@ class ScreenshotTest {
     }
 
     @Test
+    fun widget() {
+        seed()
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val v = ParcelWidget.build(ctx).apply(ctx, android.widget.FrameLayout(ctx))
+        val w = (360 * 3); val h = (190 * 3)
+        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY))
+        v.layout(0, 0, w, h)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).apply { drawColor(android.graphics.Color.rgb(60, 90, 70)); v.draw(this) }
+        File("build/shots").mkdirs()
+        File("build/shots/7-widget.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
     fun ajout() { seed(); shoot("5-ajout") { it.app.screen = Screen.Edit(Draft(number = "12345678", postcode = "40465")) } }
 }

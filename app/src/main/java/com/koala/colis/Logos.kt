@@ -33,11 +33,13 @@ object Logos {
     val images = mutableStateMapOf<Carrier, ImageBitmap>()
     private val tried = mutableSetOf<Carrier>()
 
+    fun fileFor(ctx: Context, c: Carrier) = File(File(ctx.filesDir, "logos").apply { mkdirs() }, c.name + (rev[c]?.let { "-$it" } ?: "") + ".png")
+
     suspend fun ensure(ctx: Context, c: Carrier) {
         if (images.containsKey(c)) return
         val domain = domains[c] ?: return
         synchronized(tried) { if (!tried.add(c)) return }
-        val file = File(File(ctx.filesDir, "logos").apply { mkdirs() }, c.name + (rev[c]?.let { "-$it" } ?: "") + ".png")
+        val file = fileFor(ctx, c)
         val bmp = withContext(Dispatchers.IO) {
             if (!file.exists() || file.length() == 0L) {
                 wiki[c]?.let { t -> runCatching { wikiLogo(t, file) } }
@@ -45,7 +47,10 @@ object Logos {
             }
             runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull()
         }
-        if (bmp != null && bmp.width >= 32) images[c] = bmp.asImageBitmap()
+        if (bmp != null && bmp.width >= 32) {
+            images[c] = bmp.asImageBitmap()
+            runCatching { ParcelWidget.updateAll(ctx.applicationContext) }
+        }
         else synchronized(tried) { tried.remove(c) } // on réessaiera au prochain affichage
     }
 
