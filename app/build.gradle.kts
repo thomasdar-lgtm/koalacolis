@@ -12,8 +12,8 @@ android {
         applicationId = "com.koala.colis"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.1.0"
+        versionCode = 7
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -60,6 +60,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     // Actualisation automatique en arrière-plan
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    // Scanner de code-barres Google (interface fournie, sans autorisation caméra)
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     // Injection du script de capture avant le chargement des pages de suivi
     implementation("androidx.webkit:webkit:1.12.1")
 

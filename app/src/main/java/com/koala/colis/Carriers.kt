@@ -89,6 +89,13 @@ object ShareParser {
         return Guess(best, null, if (Carrier.detect(best).firstOrNull() == Carrier.MONDIAL) cp else "")
     }
 
+    /** Contenu d'un code-barres : lien, texte ou numéro brut. */
+    fun fromBarcode(raw: String): Guess? {
+        parse(raw)?.let { return it }
+        val n = Carrier.clean(raw)
+        return if (n.length in 8..30 && n.count { it.isDigit() } >= 6) Guess(n, null, "") else null
+    }
+
     fun looksLikeNumber(s: String): Boolean {
         val n = s.uppercase()
         if (n.length !in 8..30 || !n.all { it.isLetterOrDigit() }) return false

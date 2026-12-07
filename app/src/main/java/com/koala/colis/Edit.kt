@@ -4,6 +4,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,7 +57,16 @@ fun EditScreen(app: AppState, start: Draft) {
             Field(
                 d.number, { d = d.copy(number = it.uppercase().filter { c -> c.isLetterOrDigit() || c == ' ' }) }, "Numéro de suivi",
                 keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii),
-                trailing = {
+                trailing = { Row {
+                    IconBtn(G.Scan, Yellow) {
+                        GmsBarcodeScanning.getClient(ctx).startScan()
+                            .addOnSuccessListener { b ->
+                                val g = ShareParser.fromBarcode(b.rawValue ?: "")
+                                if (g == null) app.msg("Ce code-barres ne contient pas de numéro de suivi")
+                                else d = d.copy(number = g.number, carrier = g.carrier ?: d.carrier, postcode = g.postcode.ifEmpty { d.postcode })
+                            }
+                            .addOnFailureListener { app.msg("Scanner indisponible : ${it.message ?: "réessaie dans un instant"}") }
+                    }
                     IconBtn(G.Paste, Yellow) {
                         val clip = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
                         val txt = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
@@ -64,7 +74,7 @@ fun EditScreen(app: AppState, start: Draft) {
                         if (g == null) app.msg("Pas de numéro de suivi dans le presse-papiers")
                         else d = d.copy(number = g.number, carrier = g.carrier ?: d.carrier, postcode = g.postcode.ifEmpty { d.postcode })
                     }
-                },
+                } },
             )
             Spacer(Modifier.height(12.dp))
             Field(d.name, { d = d.copy(name = it) }, "Nom (facultatif)", placeholder = "Ex. : lot Pokémon pour Julie")
