@@ -72,6 +72,21 @@ class ExtractTest {
     }
 
     @Test
+    fun upsEtiquetteSeulement() {
+        // Réponse réelle d'UPS (07/12) : étiquette créée, colis pas encore remis ; étapes futures sans date
+        val j = """{"trackDetails":[{"trackingNumber":"1Z001A5V0423487145","packageStatus":"Envoi pr&#234;t pour UPS",
+            "milestones":[{"isCurrent":true,"date":"07/12/2026","time":"0:37","location":"France","name":"Label Created","nameKey":"cms.stapp.orderReceived"},
+            {"isCurrent":false,"date":"","time":"","location":"","name":"We have your Package","nameKey":"cms.stapp.weHaveYourPkg"},
+            {"isCurrent":false,"date":"","time":"","location":"","name":"On the Way","nameKey":"cms.stapp.inTransit"}],
+            "shipmentProgressActivities":[{"date":"07/12/2026","time":"0:37","location":"France","activityScan":"Envoi pr&#234;t pour UPS"}]}]}"""
+        val r = Extract.run(listOf(j), "", "1Z001A5V0423487145")
+        assertEquals(St.INFO, r.status)
+        assertEquals("Envoi prêt pour UPS", r.events.first().label)
+        // Libellé inconnu seul : annoncé, pas « en transit »
+        assertEquals(St.INFO, Extract.statusOfEvents(listOf(Ev(0, "Xyz abc"))))
+    }
+
+    @Test
     fun libelles() {
         assertEquals(St.TRANSIT, Extract.statusOf("Votre colis sera livré demain"))
         assertEquals(St.ISSUE, Extract.statusOf("Votre colis n'a pas pu être livré"))

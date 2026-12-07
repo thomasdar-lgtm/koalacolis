@@ -55,7 +55,9 @@ object Extract {
         St.INFO to re(
             "annonce", "en preparation", "etiquette", "attente de prise en charge", "en attente du colis", "attente d(e|u) depot",
             "informations? (recue|transmise)", "creee?(?![a-z])", "enregistree?(?![a-z])", "label created", "pre-?advice",
-            "pret a etre expedie", "shipping information",
+            "pret a etre expedie", "shipping information", "pret pour ups", "envoi pret", "attend (le|votre) colis",
+            "n a pas encore (recu|ete remis|ete pris)", "pas encore recu", "manifest", "informations? de facturation", "billing information",
+            "order received", "ready for ups",
         ),
         St.TAKEN to re("pris en charge", "prise en charge", "deposee?(?![a-z])", "collecte", "remis au transporteur", "picked up", "enleve", "accepted"),
         St.TRANSIT to re(
@@ -78,14 +80,15 @@ object Extract {
 
     fun statusOfEvents(ev: List<Ev>): St {
         ev.take(3).forEach { e -> statusOf(e.label)?.let { return it } }
-        return if (ev.isEmpty()) St.UNKNOWN else St.TRANSIT
+        // Libellé non reconnu : un seul événement = juste annoncé ; plusieurs = le colis bouge
+        return when (ev.size) { 0 -> St.UNKNOWN; 1 -> St.INFO; else -> St.TRANSIT }
     }
 
     // ---------- JSON ----------
 
     private val dateKey = Regex("date|time|heure|horodat|timestamp|when|jour|moment", RegexOption.IGNORE_CASE)
     private val hourKey = Regex("^(heure|hour|time|hh)", RegexOption.IGNORE_CASE)
-    private val labelKey = Regex("label|libel|lib|desc|status|statut|message|event|evenement|evt|text|title|titre|state|etat|comment|detail|info|name", RegexOption.IGNORE_CASE)
+    private val labelKey = Regex("label|libel|lib|desc|status|statut|message|event|evenement|evt|text|title|titre|state|etat|comment|detail|info|name|activit|scan", RegexOption.IGNORE_CASE)
     private val placeKey = Regex("lieu|location|city|ville|site|place|localit|town|agence|depot|country|pays|address|adresse", RegexOption.IGNORE_CASE)
     private val letters = Regex("[A-Za-zÀ-ÿ]{3,}")
 
@@ -189,7 +192,10 @@ object Extract {
     /** Chaîne qui n'est qu'une date (pas « Colis livré le 07/12 »). */
     fun isDateLike(s: String) = parseDate(s) != null && stripDate(s).count { it.isLetter() } < 6
 
-    private fun tidy(s: String) = s.replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
+    private fun tidy(s: String) = s.replace(Regex("<[^>]+>"), " ")
+        .replace(Regex("&#(\\d+);")) { m -> m.groupValues[1].toInt().toChar().toString() }
+        .replace("&amp;", "&").replace("&quot;", "\"").replace("&apos;", "'").replace("&#39;", "'").replace("&nbsp;", " ")
+        .replace(Regex("\\s+"), " ").trim()
 
     private fun epoch(v: Number): Long? {
         val d = v.toDouble()
