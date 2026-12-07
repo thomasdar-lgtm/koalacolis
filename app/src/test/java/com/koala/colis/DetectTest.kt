@@ -49,6 +49,12 @@ class DetectTest {
     }
 
     @Test
+    fun pasDeCodePostalDevine() {
+        val s = Detector.find("Tu as vendu un article ! Envoie le colis Mondial Relay 12345678 avant le 12/12. Commande 40465, réf 24600", "fr.vinted")!!
+        assertEquals("", s.postcode)
+    }
+
+    @Test
     fun fauxPositifs() {
         assertNull(Detector.find("Ton code de vérification est 12345678", sms))
         assertNull(Detector.find("Votre commande 12345678901 est confirmée", "com.amazon.mShop.android.shopping"))

@@ -94,9 +94,9 @@ object ShareParser {
         }.toList()
         val best = cands.maxByOrNull { it.second + rank(it.first) }?.first ?: return null
         val named = named(text, best)
-        val cp = Regex("(?<!\\d)(\\d{5})(?!\\d)").find(plain.replace(best, " "))?.value ?: ""
-        val c = named ?: Carrier.detect(best).firstOrNull()
-        return Guess(best, named, if (c == Carrier.MONDIAL) cp else "")
+        // Pas de code postal deviné dans un texte (n'importe quel nombre à 5 chiffres s'y glissait) :
+        // seul un lien de suivi Mondial Relay le donne avec certitude
+        return Guess(best, named, "")
     }
 
     private val tail = "[^a-z0-9]{0,4}(n ?o?|no|numero|num|#|id)?[^a-z0-9]{0,4}(de [a-z]+ ?)?[^a-z0-9]{0,4}$"
