@@ -99,6 +99,19 @@ class ExtractTest {
     }
 
     @Test
+    fun mondialRelayIntrouvable() {
+        // Réponses réelles de Mondial Relay (07/12) : numéro inconnu, page pleine de publicités
+        val api = """{"status":[{"state":"warn","message":"Il n'existe pas de colis pour ces critères de recherche"}]}"""
+        val t = "Suivez et envoyez tous vos colis avec l'app!\nNous n’avons identifié aucun colis portant ce numéro de suivi\n" +
+            "Envoyez vos colis facilement et rapidement en Lockers\nLe responsable du traitement de vos données"
+        val r = Extract.run(listOf(api), t, "24965854078")
+        assertEquals(St.UNKNOWN, r.status)
+        assertEquals("introuvable", r.source)
+        // Page sans le numéro ni message : on ne devine plus rien dans les menus
+        assertEquals(St.UNKNOWN, Extract.run(emptyList(), "Envoi de colis\nDevenir Transporteur\nColis en transit partout en Europe", "24965854078").status)
+    }
+
+    @Test
     fun libelles() {
         assertEquals(St.TRANSIT, Extract.statusOf("Votre colis sera livré demain"))
         assertEquals(St.ISSUE, Extract.statusOf("Votre colis n'a pas pu être livré"))

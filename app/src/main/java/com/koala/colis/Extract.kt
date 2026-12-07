@@ -22,9 +22,20 @@ object Extract {
         if (fromJson.isNotEmpty()) return Result(statusOfEvents(fromJson), fromJson, "json")
         val fromText = textEvents(text)
         if (fromText.isNotEmpty()) return Result(statusOfEvents(fromText), fromText, "texte")
+        if (notFound(jsons, text)) return Result(St.UNKNOWN, emptyList(), "introuvable")
         val st = statusFromText(text, number)
         return Result(st ?: St.UNKNOWN, emptyList(), if (st != null) "texte" else "aucune")
     }
+
+    private val notFoundRe = Regex(
+        "il n existe pas de colis|aucun colis|n avons identifie aucun|introuvable|numero (de suivi |de colis )?(saisi )?(est )?(incorrect|invalide|n est pas valide)|" +
+            "ne sommes pas en mesure de fournir les informations de suivi|no (shipment|package|parcel|information) found|not found|could not (be )?(found|located)"
+    )
+
+    /** Le transporteur dit ne pas connaître ce numéro (réponse courte ou phrase de la page). */
+    fun notFound(jsons: List<String>, text: String): Boolean =
+        jsons.any { it.length < 3000 && notFoundRe.containsMatchIn(norm(it)) } ||
+            lines(text).any { it.length <= 200 && notFoundRe.containsMatchIn(norm(it)) }
 
     // ---------- Statut ----------
 
@@ -284,7 +295,9 @@ object Extract {
         val ls = lines(text)
         val num = Carrier.clean(number)
         val at = ls.indexOfFirst { num.length >= 6 && Carrier.clean(it).contains(num) }
-        val zone = if (at >= 0) ls.drop(at).take(25) else ls
+        // Sans le numéro sur la page, le texte n'est que menus et publicités : on ne devine rien
+        if (at < 0) return null
+        val zone = ls.drop(at).take(25)
         return zone.filter { it.length in 4..120 && !it.contains('?') }.firstNotNullOfOrNull { statusOf(it) }
     }
 }

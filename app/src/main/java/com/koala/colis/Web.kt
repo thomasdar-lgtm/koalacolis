@@ -87,7 +87,10 @@ private suspend fun read(w: WebView, cap: Capture, p: Parcel, silent: Boolean, a
     val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number) }
     Tracker.diag[p.id] = cap.diag(p.url, r)
     if (r.events.isEmpty() && r.status == St.UNKNOWN) {
-        if (!silent) app.msg("Statut pas trouvé sur cette page. Envoie le diagnostic depuis la fiche du colis pour que je l'améliore.")
+        if (r.source == "introuvable") {
+            Store.update(p.id) { q -> (if (q.events.isEmpty()) q.copy(status = St.UNKNOWN) else q).copy(lastCheck = System.currentTimeMillis(), lastError = Sync.notFoundMsg(q)) }
+            if (!silent) app.msg("Le transporteur ne connaît pas ce colis (pour l'instant)")
+        } else if (!silent) app.msg("Statut pas trouvé sur cette page. Envoie le diagnostic depuis la fiche du colis pour que je l'améliore.")
         return
     }
     val old = Store.get(p.id) ?: return

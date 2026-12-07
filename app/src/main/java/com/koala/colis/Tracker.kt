@@ -132,6 +132,7 @@ object Tracker {
                 if (!cap.finished && el < 15_000) continue
                 grab(wv)
                 val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number) }
+                if (r.source == "introuvable" && el > 10_000) { best = r; break }
                 if (r.events.isNotEmpty() || r.status != St.UNKNOWN) {
                     stable = if (r == best) stable + 1 else 0
                     best = r

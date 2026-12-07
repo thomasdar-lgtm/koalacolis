@@ -35,7 +35,11 @@ object Sync {
         }
         val res = r.getOrThrow()
         if (res.events.isEmpty() && res.status == St.UNKNOWN) {
-            Store.update(id) { it.copy(lastCheck = now, lastError = "Suivi introuvable sur la page officielle") }
+            Store.update(id) {
+                // Sans historique, un ancien statut deviné n'a plus de raison d'être affiché
+                val q = if (it.events.isEmpty()) it.copy(status = St.UNKNOWN) else it
+                q.copy(lastCheck = now, lastError = if (res.source == "introuvable") notFoundMsg(it) else "Suivi introuvable sur la page officielle")
+            }
             return false
         }
         val old = Store.get(id) ?: return false
@@ -53,6 +57,9 @@ object Sync {
             onEach(p.id, false)
         }
     }
+
+    fun notFoundMsg(p: Parcel) = "Le transporteur ne connaît pas encore ce colis : vérifie le numéro" +
+        (if (p.carrier.needsCp) " et le code postal" else "") + ". Normal juste après la création du bordereau."
 
     fun schedule(ctx: Context) {
         val req = PeriodicWorkRequestBuilder<RefreshWorker>(1, TimeUnit.HOURS)
