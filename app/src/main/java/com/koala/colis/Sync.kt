@@ -66,6 +66,7 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
     override suspend fun doWork(): Result {
         Store.init(applicationContext)
         Sync.refreshAll(applicationContext, notify = true)
+        runCatching { Pickup.remind(applicationContext) }
         return Result.success()
     }
 }

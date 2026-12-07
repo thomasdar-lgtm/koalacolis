@@ -213,6 +213,14 @@ fun ParcelCard(p: Parcel, busy: Boolean, dim: Boolean = false, onClick: () -> Un
                     last?.label ?: (p.lastError ?: "Pas encore d'information"),
                     color = if (last == null && p.lastError != null) Orange else Soft, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
+                Pickup.deadline(p)?.let { dl ->
+                    Spacer(Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Glyph(G.Clock, if (dl.daysLeft <= 1) Red else Yellow, 14.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(Pickup.label(dl, p.outgoing), color = if (dl.daysLeft <= 1) Red else Yellow, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StatusPill(p.status)
