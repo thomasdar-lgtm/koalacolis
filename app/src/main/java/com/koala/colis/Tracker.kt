@@ -8,7 +8,9 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.WebResourceResponse
 import android.webkit.WebViewClient
+import java.io.ByteArrayInputStream
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +75,15 @@ class Capture {
 }
 
 object Tracker {
+    /** Services tiers inutiles au suivi (publicité, mesure d'audience, sondages, chat). */
+    private val BLOCK = listOf(
+        "google-analytics.com", "googletagmanager.com", "doubleclick.net", "googlesyndication.com", "facebook.net", "facebook.com",
+        "adsrvr.org", "omtrdc.net", "demdex.net", "qualtrics.com", "hubspot.com", "hs-scripts.com", "hs-analytics.net", "hubapi.com",
+        "hscollectedforms.net", "rokt-api.com", "rokt.com", "abtasty.com", "trustpilot.com", "tealiumiq.com", "go-mpulse.net", "akstat.io",
+        "hotjar.com", "clarity.ms", "criteo.com", "criteo.net", "taboola.com", "linkedin.com", "licdn.com", "tiktok.com", "snapchat.com",
+        "bing.com", "getzowie.com", "contentsquare.net", "kameleoon.eu", "quantummetric.com", "newrelic.com", "nr-data.net",
+    )
+
     private var hookJs: String? = null
     private var grabJs: String? = null
     /** Dernier diagnostic par colis (en mémoire). */
@@ -113,6 +124,13 @@ object Tracker {
                 if (request.isForMainFrame) cap.error = error.description?.toString() ?: "erreur réseau"
             }
 
+            // Lecture en arrière-plan : on ne charge pas pubs, statistiques ni sondages (bien plus rapide)
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                if (!headless) return null
+                val h = request.url.host ?: return null
+                return if (BLOCK.any { h == it || h.endsWith(".$it") }) WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0))) else null
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val s = request.url.scheme ?: return true
                 return s != "http" && s != "https"
@@ -125,7 +143,7 @@ object Tracker {
     }
 
     /** Ouvre la page officielle sans l'afficher et en tire le suivi. */
-    suspend fun fetch(ctx: Context, p: Parcel, timeoutMs: Long = 40_000): Extract.Result = withContext(Dispatchers.Main) {
+    suspend fun fetch(ctx: Context, p: Parcel, timeoutMs: Long = 30_000): Extract.Result = withContext(Dispatchers.Main) {
         val cap = Capture().apply { number = p.number }
         val wv = WebView(ctx.applicationContext)
         setup(wv, cap, headless = true)
@@ -135,25 +153,28 @@ object Tracker {
         val start = System.currentTimeMillis()
         var best: Extract.Result? = null
         var stable = 0
+        var finishedAt = 0L
         try {
             while (System.currentTimeMillis() - start < timeoutMs) {
-                delay(2000)
-                val el = System.currentTimeMillis() - start
+                delay(1000)
+                val now = System.currentTimeMillis()
+                val el = now - start
                 if (cap.error != null && el > 6000 && cap.all().isEmpty()) break
-                if (!cap.finished && el < 15_000) continue
+                if (cap.finished && finishedAt == 0L) finishedAt = now
+                if (!cap.finished && el < 12_000) continue
                 grab(wv)
                 val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number, cap.tables) }
-                if (r.source == "introuvable" && el > 10_000) { best = r; break }
+                if (r.source == "introuvable" && el > 6_000) { best = r; break }
                 if (r.events.isNotEmpty() || r.status != St.UNKNOWN) {
                     stable = if (r == best) stable + 1 else 0
                     best = r
                     // Deux lectures identiques et plus rien qui arrive : c'est bon
-                    if (stable >= 1 && System.currentTimeMillis() - cap.lastJsonAt > 3000) break
-                }
+                    if (stable >= 1 && now - cap.lastJsonAt > 1500) break
+                } else if (finishedAt > 0 && now - finishedAt > 12_000) break // page chargée, toujours rien : inutile d'attendre
             }
             if (best == null) { grab(wv); best = Extract.run(cap.all(), cap.text, p.number, cap.tables) }
             val r = best!!
-            diag[p.id] = cap.diag(p.url, r)
+            diag[p.id] = cap.diag(p.url, r) + "\nDurée de lecture : ${(System.currentTimeMillis() - start) / 100 / 10.0} s"
             if (r.status == St.UNKNOWN && r.events.isEmpty() && cap.error != null) throw IllegalStateException(cap.error)
             r
         } finally {

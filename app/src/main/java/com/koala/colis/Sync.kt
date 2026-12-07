@@ -19,6 +19,10 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 object Sync {
     /** Colis suivis automatiquement : ni livrés, ni archivés, ni trop vieux. */
@@ -51,10 +55,18 @@ object Sync {
     }
 
     suspend fun refreshAll(ctx: Context, notify: Boolean, onEach: (String, Boolean) -> Unit = { _, _ -> }) {
-        for (p in active(Store.state.value)) {
-            onEach(p.id, true)
-            refresh(ctx, p.id, notify)
-            onEach(p.id, false)
+        // 3 colis lus en même temps au lieu d'un par un
+        val gate = Semaphore(3)
+        coroutineScope {
+            active(Store.state.value).forEach { p ->
+                launch {
+                    gate.withPermit {
+                        onEach(p.id, true)
+                        runCatching { refresh(ctx, p.id, notify) }
+                        onEach(p.id, false)
+                    }
+                }
+            }
         }
     }
 
