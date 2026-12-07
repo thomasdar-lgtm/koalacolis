@@ -39,6 +39,16 @@ class DetectTest {
     }
 
     @Test
+    fun transactionIgnoree() {
+        val a = Detector.find("Vinted : transaction n° 24965854078. Ton colis Mondial Relay, numéro de suivi 12345678, est en route", "fr.vinted")!!
+        assertEquals("12345678", a.number)
+        val b = ShareParser.parse("Commande 24965854078 · Suivi : 6A12345678901")!!
+        assertEquals("6A12345678901", b.number)
+        // Seul un numéro de transaction : rien à proposer
+        assertNull(Detector.find("Mondial Relay : transaction n° 24965854078 confirmée, prépare ton colis", "fr.vinted"))
+    }
+
+    @Test
     fun fauxPositifs() {
         assertNull(Detector.find("Ton code de vérification est 12345678", sms))
         assertNull(Detector.find("Votre commande 12345678901 est confirmée", "com.amazon.mShop.android.shopping"))

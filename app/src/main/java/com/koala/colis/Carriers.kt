@@ -83,13 +83,25 @@ object ShareParser {
         }
         // 2. Numéro dans le texte, sans les liens
         val plain = urlRe.replace(text, " ")
-        val cands = tokenRe.findAll(plain).map { it.value.uppercase() }.filter { looksLikeNumber(it) }.toList()
-        val best = cands.maxByOrNull { rank(it) } ?: return null
+        // Le mot juste avant le numéro dit ce que c'est : « suivi » oui, « transaction » / « commande » non
+        val cands = tokenRe.findAll(plain).filter { looksLikeNumber(it.value) }.mapNotNull { m ->
+            val before = Extract.norm(plain.substring(maxOf(0, m.range.first - 40), m.range.first))
+            when {
+                otherRe.containsMatchIn(before) -> null
+                trackRe.containsMatchIn(before) -> m.value.uppercase() to 1000
+                else -> m.value.uppercase() to 0
+            }
+        }.toList()
+        val best = cands.maxByOrNull { it.second + rank(it.first) }?.first ?: return null
         val named = named(text, best)
         val cp = Regex("(?<!\\d)(\\d{5})(?!\\d)").find(plain.replace(best, " "))?.value ?: ""
         val c = named ?: Carrier.detect(best).firstOrNull()
         return Guess(best, named, if (c == Carrier.MONDIAL) cp else "")
     }
+
+    private val tail = "[^a-z0-9]{0,4}(n ?o?|no|numero|num|#|id)?[^a-z0-9]{0,4}(de [a-z]+ ?)?[^a-z0-9]{0,4}$"
+    private val otherRe = Regex("(transaction|commande|order|facture|reference|ref|achat|paiement|payment|client|code de verification|code)$tail")
+    private val trackRe = Regex("(suivi|tracking|track|colis|expedition|envoi|parcel|lt)$tail")
 
     private val names = listOf(
         Carrier.MONDIAL to Regex("mondial ?relay"), Carrier.CHRONOPOST to Regex("chronopost|shop2shop"),
