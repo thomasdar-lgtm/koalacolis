@@ -52,7 +52,7 @@ enum class Carrier(
                 Regex("^(JJD|JVGL|GM|LX|RX)[0-9A-Z]{8,}$").matches(n) -> listOf(DHL, OTHER)
                 digits && n.length == 8 -> listOf(MONDIAL, OTHER)
                 digits && n.length == 10 -> listOf(DHL, COLISPRIVE, OTHER)
-                digits && n.length == 11 -> listOf(GLS, CHRONOPOST, OTHER)
+                digits && n.length == 11 -> listOf(MONDIAL, GLS, CHRONOPOST, OTHER)
                 digits && n.length == 12 -> listOf(MONDIAL, OTHER)
                 digits && n.length == 14 -> listOf(DPD, CHRONOPOST, OTHER)
                 digits && n.length == 16 -> listOf(COLISPRIVE, OTHER)
@@ -85,8 +85,28 @@ object ShareParser {
         val plain = urlRe.replace(text, " ")
         val cands = tokenRe.findAll(plain).map { it.value.uppercase() }.filter { looksLikeNumber(it) }.toList()
         val best = cands.maxByOrNull { rank(it) } ?: return null
+        val named = named(text, best)
         val cp = Regex("(?<!\\d)(\\d{5})(?!\\d)").find(plain.replace(best, " "))?.value ?: ""
-        return Guess(best, null, if (Carrier.detect(best).firstOrNull() == Carrier.MONDIAL) cp else "")
+        val c = named ?: Carrier.detect(best).firstOrNull()
+        return Guess(best, named, if (c == Carrier.MONDIAL) cp else "")
+    }
+
+    private val names = listOf(
+        Carrier.MONDIAL to Regex("mondial ?relay"), Carrier.CHRONOPOST to Regex("chronopost|shop2shop"),
+        Carrier.LAPOSTE to Regex("colissimo|la poste"), Carrier.COLISPRIVE to Regex("colis prive"),
+        Carrier.DPD to Regex("(?<![a-z])dpd(?![a-z])"), Carrier.GLS to Regex("(?<![a-z])gls(?![a-z])"),
+        Carrier.UPS to Regex("(?<![a-z])ups(?![a-z])"), Carrier.DHL to Regex("(?<![a-z])dhl(?![a-z])"),
+    )
+
+    /** Transporteur nommé dans le texte (« Mondial Relay », « Chronopost »…), s'il est compatible avec le numéro. */
+    fun named(text: String, number: String): Carrier? {
+        val n = Extract.norm(text)
+        val found = names.filter { it.second.containsMatchIn(n) }.map { it.first }
+        if (found.isEmpty()) return null
+        val possible = Carrier.detect(number)
+        val digits = number.all { it.isDigit() }
+        // Un format très reconnaissable (UPS 1Z…, Colissimo 6A…) n'est pas contredit par un nom cité
+        return found.firstOrNull { it in possible } ?: if (digits) found.first() else null
     }
 
     /** Contenu d'un code-barres : lien, texte ou numéro brut. */
