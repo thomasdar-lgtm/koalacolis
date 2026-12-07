@@ -26,6 +26,10 @@ object Logos {
         Carrier.DHL to "dhl.com",
         Carrier.COLISPRIVE to "colisprive.com",
     )
+    /** Page Wikipédia (anglaise) dont Wikidata fournit le logo officiel en grand. */
+    private val wiki = mapOf(Carrier.UPS to "United_Parcel_Service")
+    /** Changer le numéro force le re-téléchargement d'un logo déjà gardé. */
+    private val rev = mapOf(Carrier.UPS to 2)
     val images = mutableStateMapOf<Carrier, ImageBitmap>()
     private val tried = mutableSetOf<Carrier>()
 
@@ -33,9 +37,12 @@ object Logos {
         if (images.containsKey(c)) return
         val domain = domains[c] ?: return
         synchronized(tried) { if (!tried.add(c)) return }
-        val file = File(File(ctx.filesDir, "logos").apply { mkdirs() }, "${c.name}.png")
+        val file = File(File(ctx.filesDir, "logos").apply { mkdirs() }, c.name + (rev[c]?.let { "-$it" } ?: "") + ".png")
         val bmp = withContext(Dispatchers.IO) {
-            if (!file.exists() || file.length() == 0L) runCatching { download(domain, file) }
+            if (!file.exists() || file.length() == 0L) {
+                wiki[c]?.let { t -> runCatching { wikiLogo(t, file) } }
+                if (!file.exists()) runCatching { download(domain, file) }
+            }
             runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull()
         }
         if (bmp != null && bmp.width >= 32) images[c] = bmp.asImageBitmap()
@@ -65,10 +72,25 @@ object Logos {
         if (best != null && bestW >= 32) file.writeBytes(best)
     }
 
+    /** Logo déclaré sur Wikidata (propriété P154), rendu en PNG 256 px par Wikimedia. */
+    private fun wikiLogo(title: String, file: File) {
+        val api = "https://www.wikidata.org/w/api.php?action=wbgetentities&sites=enwiki&titles=$title&props=claims&format=json"
+        val json = org.json.JSONObject(String(get(api) ?: return))
+        val ents = json.getJSONObject("entities")
+        val ent = ents.getJSONObject(ents.keys().next())
+        val name = ent.getJSONObject("claims").getJSONArray("P154").getJSONObject(0)
+            .getJSONObject("mainsnak").getJSONObject("datavalue").getString("value")
+        val png = get("https://commons.wikimedia.org/wiki/Special:FilePath/" + android.net.Uri.encode(name.replace(' ', '_')) + "?width=256") ?: return
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(png, 0, png.size, o)
+        if (o.outWidth >= 96) file.writeBytes(png)
+    }
+
     private fun get(u: String): ByteArray? {
         val c = URL(u).openConnection() as HttpURLConnection
         c.connectTimeout = 8000; c.readTimeout = 8000
-        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) Chrome/131 Mobile")
+        // Wikimedia demande un nom d'appli ; les sites d'icônes acceptent aussi celui-ci
+        c.setRequestProperty("User-Agent", "Koalacolis/${BuildConfig.VERSION_NAME} (Android; usage personnel)")
         return try { if (c.responseCode == 200) c.inputStream.readBytes() else null } finally { c.disconnect() }
     }
 }
