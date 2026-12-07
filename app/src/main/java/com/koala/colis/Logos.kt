@@ -38,22 +38,37 @@ object Logos {
             if (!file.exists() || file.length() == 0L) runCatching { download(domain, file) }
             runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull()
         }
-        if (bmp != null && bmp.width >= 48) images[c] = bmp.asImageBitmap()
+        if (bmp != null && bmp.width >= 32) images[c] = bmp.asImageBitmap()
         else synchronized(tried) { tried.remove(c) } // on réessaiera au prochain affichage
     }
 
+    /** Plusieurs sources d'icônes, on garde la plus grande (certains sites n'en donnent qu'une petite à Google). */
     private fun download(domain: String, file: File) {
-        val c = URL("https://www.google.com/s2/favicons?domain=$domain&sz=128").openConnection() as HttpURLConnection
-        c.connectTimeout = 8000; c.readTimeout = 8000
-        try {
-            if (c.responseCode != 200) return
-            val bytes = c.inputStream.readBytes()
-            val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
-            // Icône générique (petit globe) : pas de vrai logo pour ce site
-            if (b.width < 48) return
-            file.writeBytes(bytes)
-        } finally {
-            c.disconnect()
+        val sources = listOf(
+            "https://www.google.com/s2/favicons?domain=$domain&sz=128",
+            "https://www.google.com/s2/favicons?domain=www.$domain&sz=128",
+            "https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://www.$domain&size=128",
+            "https://www.$domain/apple-touch-icon.png",
+            "https://icons.duckduckgo.com/ip3/www.$domain.ico",
+            "https://icons.duckduckgo.com/ip3/$domain.ico",
+        )
+        var best: ByteArray? = null
+        var bestW = 0
+        for (u in sources) {
+            val bytes = runCatching { get(u) }.getOrNull() ?: continue
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+            if (o.outWidth > bestW) { bestW = o.outWidth; best = bytes }
+            if (bestW >= 96) break
         }
+        // En dessous de 32 px c'est l'icône générique (petit globe) : pas de vrai logo
+        if (best != null && bestW >= 32) file.writeBytes(best)
+    }
+
+    private fun get(u: String): ByteArray? {
+        val c = URL(u).openConnection() as HttpURLConnection
+        c.connectTimeout = 8000; c.readTimeout = 8000
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) Chrome/131 Mobile")
+        return try { if (c.responseCode == 200) c.inputStream.readBytes() else null } finally { c.disconnect() }
     }
 }
