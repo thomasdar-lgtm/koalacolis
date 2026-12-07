@@ -30,13 +30,16 @@ data class Draft(
 }
 
 class AppState(private val ctx: Context, private val scope: CoroutineScope) {
-    init { Store.init(ctx) }
+    init { Store.init(ctx); Suggestions.init(ctx) }
 
     var screen by mutableStateOf<Screen>(Screen.Home)
     var tab by mutableStateOf(0)
     val busy = mutableStateListOf<String>()
     var refreshingAll by mutableStateOf(false)
     val upd = UpdateState()
+    var detectHint by mutableStateOf(!prefs.getBoolean("hideDetect", false))
+
+    fun hideDetectHint() { detectHint = false; prefs.edit().putBoolean("hideDetect", true).apply() }
 
     fun msg(s: String) = toast(ctx, s)
 
@@ -68,9 +71,14 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
             }
             d.id
         }
+        Suggestions.remove(num, forget = false)
         tab = if (d.outgoing) 1 else 0
         screen = Screen.Detail(id)
         refresh(id)
+    }
+
+    fun addSuggestion(s: Suggestion) {
+        screen = Screen.Edit(Draft(number = s.number, carrier = s.carrier, outgoing = s.outgoing, postcode = s.postcode.ifEmpty { lastPostcode() }))
     }
 
     fun refresh(id: String) {
@@ -111,6 +119,9 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
     fun handleIntent(intent: Intent?) {
         intent ?: return
         intent.getStringExtra(Notif.EXTRA)?.let { id -> if (Store.get(id) != null) { screen = Screen.Detail(id); return } }
+        intent.getStringExtra(NotifWatcher.EXTRA_SUGGEST)?.let { n ->
+            Suggestions.state.value.firstOrNull { it.number == n }?.let { addSuggestion(it); return }
+        }
         if (intent.action == Intent.ACTION_SEND) {
             val text = listOfNotNull(intent.getStringExtra(Intent.EXTRA_SUBJECT), intent.getStringExtra(Intent.EXTRA_TEXT)).joinToString("\n")
             val g = ShareParser.parse(text)

@@ -27,6 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,6 +84,9 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
     val all by Store.state.collectAsState()
     var menu by remember { mutableStateOf(false) }
     var showArchived by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    var detectOn by remember { mutableStateOf(Suggestions.enabled(ctx)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { detectOn = Suggestions.enabled(ctx) }
     val mine = all.filter { it.outgoing == (app.tab == 1) }
     val running = mine.filter { !it.archived && !it.done }.sortedByDescending { it.lastTime }
     val delivered = mine.filter { !it.archived && it.done }.sortedByDescending { it.lastTime }
@@ -122,6 +127,9 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
                     }
                 }
             }
+            val sugg by Suggestions.state.collectAsState()
+            if (sugg.isNotEmpty()) SuggestionBox(sugg, app)
+            else if (!detectOn && app.detectHint) DetectHint(app)
             PullToRefreshBox(isRefreshing = app.refreshingAll, onRefresh = { app.refreshAll() }, modifier = Modifier.weight(1f)) {
                 if (running.isEmpty() && delivered.isEmpty() && (archived.isEmpty() || !showArchived)) {
                     Empty(
@@ -172,6 +180,7 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
         "Koalacolis ${BuildConfig.VERSION_NAME}",
         listOf(
             SheetItem(G.Archive, if (showArchived) "Masquer les archives" else "Afficher les archives") { showArchived = !showArchived },
+            SheetItem(G.Bell, if (detectOn) "Détection auto des colis : activée" else "Activer la détection auto des colis") { Suggestions.openSettings(ctx) },
             SheetItem(G.Restore, "Vérifier les mises à jour") { checkUpdate() },
         ),
     ) { menu = false }
@@ -213,5 +222,55 @@ fun ParcelCard(p: Parcel, busy: Boolean, dim: Boolean = false, onClick: () -> Un
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp), color = Yellow, trackColor = Color.Transparent)
+    }
+}
+
+@Composable
+private fun SuggestionBox(list: List<Suggestion>, app: AppState) {
+    val ctx = LocalContext.current
+    Column(
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card)
+            .border(1.5.dp, Yellow.copy(alpha = 0.7f), RoundedCornerShape(20.dp)).padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Glyph(G.Bell, Yellow, 18.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(if (list.size > 1) "${list.size} colis repérés" else "Colis repéré", color = Yellow, fontWeight = FontWeight.Black, fontSize = 15.sp)
+        }
+        list.take(3).forEach { s ->
+            val c = s.carrier ?: Carrier.detect(s.number).first()
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                CarrierBadge(c, 38.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(s.number, fontWeight = FontWeight.Black, fontSize = 15.sp, maxLines = 1)
+                    Text(
+                        (if (s.outgoing) "Envoi · " else "") + "vu dans ${Suggestions.appName(ctx, s.source)} · ${ago(s.t)}",
+                        color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(s.excerpt, color = Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconBtn(G.Close, Muted, 40) { Suggestions.remove(s.number, forget = true) }
+                IconBtn(G.Plus, Navy, 40, bg = Yellow) { app.addSuggestion(s) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetectHint(app: AppState) {
+    val ctx = LocalContext.current
+    Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card)
+            .clickable { Suggestions.openSettings(ctx) }.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph(G.Bell, Yellow, 22.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Ajout automatique des colis", fontWeight = FontWeight.Black, fontSize = 14.sp)
+            Text("Autorise Koalacolis à lire tes notifications pour repérer les numéros de suivi (SMS, mails, Vinted…).", color = Muted, fontSize = 12.sp)
+        }
+        IconBtn(G.Close, Muted, 40) { app.hideDetectHint() }
     }
 }

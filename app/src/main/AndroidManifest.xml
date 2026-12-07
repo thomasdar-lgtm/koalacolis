@@ -29,6 +29,16 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <!-- Détection des numéros de suivi dans les notifications (SMS, mails, Vinted…) -->
+        <service
+            android:name=".NotifWatcher"
+            android:exported="true"
+            android:label="Koalacolis — détection des colis"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

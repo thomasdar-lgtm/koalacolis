@@ -76,5 +76,14 @@ class ScreenshotTest {
     fun fiche() { val l = seed(); shoot("4-fiche") { it.app.screen = Screen.Detail(l[0].id) } }
 
     @Test
+    fun detection() {
+        seed()
+        Suggestions.init(ApplicationProvider.getApplicationContext())
+        Suggestions.offer(Suggestion("6A11122233344", null, "", false, "com.google.android.apps.messaging", "Colissimo : votre colis 6A11122233344 sera livré demain"))
+        Suggestions.offer(Suggestion("11223344", Carrier.MONDIAL, "40465", true, "fr.vinted", "Tu as vendu un article ! Envoie le colis avec Mondial Relay"))
+        shoot("6-detection")
+    }
+
+    @Test
     fun ajout() { seed(); shoot("5-ajout") { it.app.screen = Screen.Edit(Draft(number = "12345678", postcode = "40465")) } }
 }

@@ -71,7 +71,7 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
 }
 
 object Notif {
-    private const val CHANNEL = "statut"
+    const val CHANNEL = "statut"
     const val EXTRA = "parcel"
 
     fun channel(ctx: Context) {
