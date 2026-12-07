@@ -64,6 +64,7 @@ class ExtractTest {
         assertEquals(2, r.events.size)
     }
 
+
     @Test
     fun texteSansDates() {
         val t = "Mon compte\nNuméro 6A12345678901\nVotre colis est disponible dans votre bureau de poste\nUne question ?"
@@ -84,6 +85,17 @@ class ExtractTest {
         assertEquals("Envoi prêt pour UPS", r.events.first().label)
         // Libellé inconnu seul : annoncé, pas « en transit »
         assertEquals(St.INFO, Extract.statusOfEvents(listOf(Ev(0, "Xyz abc"))))
+    }
+
+    @Test
+    fun chronopostEnPreparation() {
+        // Texte réel de la page Chronopost (07/12) : bordereau Vinted juste créé
+        val t = "Continuer sans accepter →\nCe site web utilise des cookies\nSuivez\nvotre colis\n" +
+            "Colis en cours de préparation chez l'expéditeur\nlundi 07/12/2026 à 08:36\nS'abonner au suivi de l'envoi\nQuelques astuces\nLes étapes de ma livraison"
+        val r = Extract.run(emptyList(), t, "XW694355721TS")
+        assertEquals(St.INFO, r.status)
+        assertEquals(1, r.events.size)
+        assertEquals("Colis en cours de préparation chez l'expéditeur", r.events.first().label)
     }
 
     @Test

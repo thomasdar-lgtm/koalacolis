@@ -53,7 +53,7 @@ object Extract {
             "retire par", "delivered", "remis en main propre", "livraison effectuee", "remis a (son|votre) destinataire",
         ),
         St.INFO to re(
-            "annonce", "en preparation", "etiquette", "attente de prise en charge", "en attente du colis", "attente d(e|u) depot",
+            "annonce", "en preparation", "(en cours de )?preparation", "chez l expediteur", "etiquette", "attente de prise en charge", "en attente du colis", "attente d(e|u) depot",
             "informations? (recue|transmise)", "creee?(?![a-z])", "enregistree?(?![a-z])", "label created", "pre-?advice",
             "pret a etre expedie", "shipping information", "pret pour ups", "envoi pret", "attend (le|votre) colis",
             "n a pas encore (recu|ete remis|ete pris)", "pas encore recu", "manifest", "informations? de facturation", "billing information",
@@ -269,7 +269,7 @@ object Extract {
             } ?: continue
             out += Ev(t, tidy(label))
         }
-        if (out.size < 2) return emptyList()
+        if (out.isEmpty()) return emptyList()
         return out.distinctBy { it.t to it.label }.sortedByDescending { it.t }
     }
 
