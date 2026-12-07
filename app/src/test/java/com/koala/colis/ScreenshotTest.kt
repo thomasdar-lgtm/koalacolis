@@ -99,5 +99,17 @@ class ScreenshotTest {
     }
 
     @Test
+    fun lienPokoalashop() {
+        seed()
+        var draft: Draft? = null
+        shoot("8-lien-pks") {
+            it.app.handleIntent(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("koalacolis://ajout?nom=Lot%20Dracaufeu%20pour%20Julie&envoi=1")))
+            draft = (it.app.screen as? Screen.Edit)?.draft
+        }
+        org.junit.Assert.assertEquals("Lot Dracaufeu pour Julie", draft?.name)
+        org.junit.Assert.assertEquals(true, draft?.outgoing)
+    }
+
+    @Test
     fun ajout() { seed(); shoot("5-ajout") { it.app.screen = Screen.Edit(Draft(number = "12345678", postcode = "40465")) } }
 }

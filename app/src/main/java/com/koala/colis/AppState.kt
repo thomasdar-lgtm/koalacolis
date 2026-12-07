@@ -122,6 +122,18 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
         intent.getStringExtra(NotifWatcher.EXTRA_SUGGEST)?.let { n ->
             Suggestions.state.value.firstOrNull { it.number == n }?.let { addSuggestion(it); return }
         }
+        val data = intent.data
+        if (intent.action == Intent.ACTION_VIEW && data?.scheme == "koalacolis") {
+            val num = Carrier.clean(data.getQueryParameter("n") ?: "")
+            if (num.isNotEmpty()) Store.state.value.firstOrNull { it.number == num }?.let { screen = Screen.Detail(it.id); return }
+            screen = Screen.Edit(Draft(
+                number = num, name = data.getQueryParameter("nom") ?: "",
+                outgoing = data.getQueryParameter("envoi") != "0",
+                carrier = data.getQueryParameter("transporteur")?.let { t -> Carrier.entries.firstOrNull { it.name.equals(t, true) } },
+                postcode = data.getQueryParameter("cp") ?: lastPostcode(),
+            ))
+            return
+        }
         if (intent.action == Intent.ACTION_SEND) {
             val text = listOfNotNull(intent.getStringExtra(Intent.EXTRA_SUBJECT), intent.getStringExtra(Intent.EXTRA_TEXT)).joinToString("\n")
             val g = ShareParser.parse(text)
