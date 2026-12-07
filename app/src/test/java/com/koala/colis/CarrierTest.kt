@@ -35,6 +35,16 @@ class CarrierTest {
     }
 
     @Test
+    fun codePostalEtiquette() {
+        // Texte de l'étiquette Mondial Relay réelle du 07/12 (tel que lu par la reconnaissance de texte)
+        val t = "56179073340101008533267930\nExpediteur\nThomas\nUser\nFR-40465\nPontonx-sur-l'Adour\nFR / R02\n24R\nAG 853\n" +
+            "N 00- 1718\nT 26793\nDestinataire\nSORCE DOMINIQUE\nV AND B ROYAN\n3 RUE HENRI MATISSE\n17200 ROYAN FR\n24R\n1/1\nNIORT\n" +
+            "N° Expédition\nDate d'envoi\n17907334\n07/12/2026"
+        assertEquals("17200", Label.postcode(t))
+        assertEquals("", Label.postcode("FR-40465 Pontonx-sur-l'Adour"))
+    }
+
+    @Test
     fun partage() {
         val a = ShareParser.parse("Suivez votre colis : https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition=12345678&codePostal=40465")!!
         assertEquals("12345678", a.number); assertEquals(Carrier.MONDIAL, a.carrier); assertEquals("40465", a.postcode)

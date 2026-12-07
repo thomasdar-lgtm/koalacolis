@@ -24,6 +24,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +48,34 @@ import androidx.compose.ui.unit.sp
 fun EditScreen(app: AppState, start: Draft) {
     var d by remember(start) { mutableStateOf(start) }
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var photoUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var reading by remember { mutableStateOf(false) }
+    fun useGuess(g: Guess) { d = d.copy(number = g.number, carrier = g.carrier ?: d.carrier, postcode = g.postcode.ifEmpty { d.postcode }) }
+    fun liveScan() {
+        GmsBarcodeScanning.getClient(ctx).startScan()
+            .addOnSuccessListener { b ->
+                val g = ShareParser.fromBarcode(b.rawValue ?: "")
+                if (g == null) app.msg("Ce code-barres ne contient pas de numéro de suivi") else useGuess(g)
+            }
+            .addOnFailureListener { app.msg("Scanner indisponible : ${it.message ?: "réessaie dans un instant"}") }
+    }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = photoUri
+        if (!ok || uri == null) return@rememberLauncherForActivityResult
+        reading = true
+        scope.launch {
+            val r = runCatching { Label.read(ctx, uri) }.getOrNull()
+            reading = false
+            if (r?.guess == null) { app.msg("Code-barres non lu sur la photo : vise-le directement"); liveScan(); return@launch }
+            useGuess(r.guess)
+            val c = r.guess.carrier ?: Carrier.detect(r.guess.number).firstOrNull()
+            if (c?.needsCp == true && d.outgoing && r.postcode.isNotEmpty()) {
+                d = d.copy(postcode = r.postcode)
+                app.msg("Code postal lu : ${r.postcode} — vérifie-le")
+            }
+        }
+    }
     val detected = Carrier.detect(d.number)
     val order = (detected + Carrier.entries).distinct()
 
@@ -59,13 +91,11 @@ fun EditScreen(app: AppState, start: Draft) {
                 keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii),
                 trailing = { Row {
                     IconBtn(G.Scan, Yellow) {
-                        GmsBarcodeScanning.getClient(ctx).startScan()
-                            .addOnSuccessListener { b ->
-                                val g = ShareParser.fromBarcode(b.rawValue ?: "")
-                                if (g == null) app.msg("Ce code-barres ne contient pas de numéro de suivi")
-                                else d = d.copy(number = g.number, carrier = g.carrier ?: d.carrier, postcode = g.postcode.ifEmpty { d.postcode })
-                            }
-                            .addOnFailureListener { app.msg("Scanner indisponible : ${it.message ?: "réessaie dans un instant"}") }
+                        // Photo de l'étiquette : numéro + code postal du destinataire en une fois
+                        val f = java.io.File(java.io.File(ctx.cacheDir, "scan").apply { mkdirs() }, "etiquette.jpg")
+                        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+                        photoUri = uri
+                        runCatching { takePhoto.launch(uri) }.onFailure { liveScan() }
                     }
                     IconBtn(G.Paste, Yellow) {
                         val clip = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
@@ -76,6 +106,7 @@ fun EditScreen(app: AppState, start: Draft) {
                     }
                 } },
             )
+            if (reading) Text("Lecture de l'étiquette…", Modifier.padding(start = 6.dp, top = 6.dp), color = Yellow, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             Field(d.name, { d = d.copy(name = it) }, "Nom (facultatif)", placeholder = "Ex. : lot Pokémon pour Julie")
             Spacer(Modifier.height(18.dp))

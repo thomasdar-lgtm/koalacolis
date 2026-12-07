@@ -12,8 +12,8 @@ android {
         applicationId = "com.koala.colis"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "1.6.1"
+        versionCode = 24
+        versionName = "1.7.0"
     }
 
     signingConfigs {
@@ -62,6 +62,9 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     // Scanner de code-barres Google (interface fournie, sans autorisation caméra)
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // Lecture d'une photo d'étiquette (code-barres + texte), sur le téléphone, sans connexion
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     // Injection du script de capture avant le chargement des pages de suivi
     implementation("androidx.webkit:webkit:1.12.1")
 
