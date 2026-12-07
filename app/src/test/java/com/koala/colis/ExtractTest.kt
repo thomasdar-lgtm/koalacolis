@@ -112,6 +112,26 @@ class ExtractTest {
     }
 
     @Test
+    fun chronopostTableau() {
+        // Page Chronopost (07/12) : seule la date estimée est visible, l'historique est dans un tableau replié
+        val t = "Suivez\nvotre colis\nDate de livraison estimée\n12/12/2026 de 08:00 à 18:00\nLes étapes de ma livraison"
+        val dom = "Date ¦ Lieu ¦ Étape\n" +
+            "lundi 07/12/2026 ¦ 14:05 ¦ Dax ¦ Colis remis à Chronopost par l'expéditeur\n" +
+            "lundi 07/12/2026 ¦ 08:36 ¦ Colis en cours de préparation chez l&#x27;expéditeur"
+        val r = Extract.run(emptyList(), t, "XW694355721TS", dom)
+        assertEquals("tableau", r.source)
+        assertEquals(2, r.events.size)
+        assertEquals(St.TAKEN, r.status)
+        assertEquals("Dax", r.events.first().place)
+        assertEquals("Colis en cours de préparation chez l'expéditeur", r.events[1].label)
+        // Même tableau glissé en HTML dans la réponse JSON de la page
+        val json = "{\"tab\":\"<table><tr><td>lundi 07/12/2026<br/>14:05</td><td>Dax<br/>Colis remis à Chronopost par l&#x27;expéditeur</td></tr></table>\",\"lt\":\"XW694355721TS\"}"
+        val r2 = Extract.run(listOf(json), t, "XW694355721TS")
+        assertEquals(St.TAKEN, r2.status)
+        assertEquals("Dax", r2.events.first().place)
+    }
+
+    @Test
     fun libelles() {
         assertEquals(St.TRANSIT, Extract.statusOf("Votre colis sera livré demain"))
         assertEquals(St.ISSUE, Extract.statusOf("Votre colis n'a pas pu être livré"))

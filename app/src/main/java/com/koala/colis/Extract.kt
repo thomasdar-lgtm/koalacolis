@@ -17,9 +17,12 @@ object Extract {
 
     private val paris: TimeZone = TimeZone.getTimeZone("Europe/Paris")
 
-    fun run(jsons: List<String>, text: String, number: String): Result {
+    fun run(jsons: List<String>, text: String, number: String, tables: String = ""): Result {
         val fromJson = bestJsonEvents(jsons, number)
         if (fromJson.isNotEmpty()) return Result(statusOfEvents(fromJson), fromJson, "json")
+        // Historique en tableau : lignes de la page (même repliées) ou HTML glissé dans une réponse JSON
+        val fromTable = tableEvents(tables + "\n" + htmlRows(jsons, number))
+        if (fromTable.isNotEmpty()) return Result(statusOfEvents(fromTable), fromTable, "tableau")
         val fromText = textEvents(text)
         if (fromText.isNotEmpty()) return Result(statusOfEvents(fromText), fromText, "texte")
         if (notFound(jsons, text)) return Result(St.UNKNOWN, emptyList(), "introuvable")
@@ -36,6 +39,69 @@ object Extract {
     fun notFound(jsons: List<String>, text: String): Boolean =
         jsons.any { it.length < 3000 && notFoundRe.containsMatchIn(norm(it)) } ||
             lines(text).any { it.length <= 200 && notFoundRe.containsMatchIn(norm(it)) }
+
+    // ---------- Tableaux ----------
+
+    private const val SEP = " ¦ "
+
+    /** Lignes « cellule ¦ cellule » tirées du HTML contenu dans les réponses JSON qui citent le numéro. */
+    fun htmlRows(jsons: List<String>, number: String): String {
+        val num = Carrier.clean(number)
+        val out = StringBuilder()
+        for (raw in jsons) {
+            if (!raw.contains("<tr", true) || (num.length >= 6 && !Carrier.clean(raw).contains(num))) continue
+            val root = runCatching { if (raw.trimStart().startsWith("[")) JSONArray(raw) else JSONObject(raw) }.getOrNull() ?: continue
+            val htmls = mutableListOf<String>()
+            fun walkS(v: Any?, d: Int) {
+                if (d > 10) return
+                when (v) {
+                    is JSONObject -> v.keys().forEach { walkS(v.opt(it), d + 1) }
+                    is JSONArray -> for (i in 0 until v.length()) walkS(v.opt(i), d + 1)
+                    is String -> if (v.contains("<tr", true)) htmls += v
+                }
+            }
+            walkS(root, 0)
+            for (h in htmls) {
+                Regex("(?is)<tr[^>]*>(.*?)</tr>").findAll(h).forEach { tr ->
+                    val cells = Regex("(?is)<t[dh][^>]*>(.*?)</t[dh]>").findAll(tr.groupValues[1]).map { c ->
+                        c.groupValues[1].replace(Regex("(?i)<br\\s*/?>"), "\n").replace(Regex("<[^>]+>"), " ")
+                            .lines().map { tidy(it) }.filter { it.isNotEmpty() }.joinToString(SEP)
+                    }.filter { it.isNotEmpty() }.toList()
+                    if (cells.isNotEmpty()) out.append(cells.joinToString(SEP)).append('\n')
+                }
+            }
+        }
+        return out.toString()
+    }
+
+    private val hourOnly = Regex("^(\\d{1,2})\\s*[h:]\\s*(\\d{2})$")
+
+    /** Une ligne de tableau = un événement si elle a une date et un libellé qui parle du colis. */
+    fun tableEvents(rows: String): List<Ev> {
+        val out = mutableListOf<Ev>()
+        for (row in rows.lines()) {
+            val parts = row.split("¦").map { tidy(it) }.filter { it.isNotEmpty() }
+            if (parts.size < 2) continue
+            val di = parts.indexOfFirst { parseDate(it) != null }
+            if (di < 0) continue
+            var t = parseDate(parts[di])!!
+            val rest = parts.filterIndexed { i, _ -> i != di }.toMutableList()
+            // Heure dans une cellule à part (« 08:36 »)
+            rest.firstOrNull { hourOnly.matches(it) }?.let { hp ->
+                val m = hourOnly.find(hp)!!
+                val c = Calendar.getInstance(paris).apply { timeInMillis = t }
+                if (c.get(Calendar.HOUR_OF_DAY) == 0 && c.get(Calendar.MINUTE) == 0) {
+                    c.set(Calendar.HOUR_OF_DAY, m.groupValues[1].toInt()); c.set(Calendar.MINUTE, m.groupValues[2].toInt()); t = c.timeInMillis
+                }
+                rest.remove(hp)
+            }
+            val textual = rest.filter { it.count { ch -> ch.isLetter() } >= 3 && !isDateLike(it) }
+            val label = textual.firstOrNull { statusOf(it) != null } ?: continue
+            val place = textual.firstOrNull { it != label && it.length <= 50 && statusOf(it) == null } ?: ""
+            out += Ev(t, label, place)
+        }
+        return out.distinctBy { it.t to it.label }.sortedByDescending { it.t }
+    }
 
     // ---------- Statut ----------
 
@@ -70,7 +136,7 @@ object Extract {
             "n a pas encore (recu|ete remis|ete pris)", "pas encore recu", "manifest", "informations? de facturation", "billing information",
             "order received", "ready for ups",
         ),
-        St.TAKEN to re("pris en charge", "prise en charge", "deposee?(?![a-z])", "collecte", "remis au transporteur", "picked up", "enleve", "accepted"),
+        St.TAKEN to re("remis a (chronopost|la poste|colissimo|mondial relay|dpd|gls|ups|dhl|colis prive)", "pris en charge", "prise en charge", "deposee?(?![a-z])", "collecte", "remis au transporteur", "picked up", "enleve", "accepted"),
         St.TRANSIT to re(
             "transit", "achemin", "en cours", "plate-?forme", "centre de tri", "agence", "hub", "triee?(?![a-z])", "depart", "arrivee?(?![a-z])",
             "expedie", "sorti", "traitement", "en route", "on its way", "in transit", "departed", "arrived", "processed", "douane",
@@ -205,6 +271,7 @@ object Extract {
 
     private fun tidy(s: String) = s.replace(Regex("<[^>]+>"), " ")
         .replace(Regex("&#(\\d+);")) { m -> m.groupValues[1].toInt().toChar().toString() }
+        .replace(Regex("(?i)&#x([0-9a-f]+);")) { m -> m.groupValues[1].toInt(16).toChar().toString() }
         .replace("&amp;", "&").replace("&quot;", "\"").replace("&apos;", "'").replace("&#39;", "'").replace("&nbsp;", " ")
         .replace(Regex("\\s+"), " ").trim()
 

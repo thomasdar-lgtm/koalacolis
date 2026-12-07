@@ -24,6 +24,7 @@ class Capture {
     private val jsons = Collections.synchronizedList(mutableListOf<Pair<String, String>>())
     @Volatile var inline: List<String> = emptyList()
     @Volatile var text = ""
+    @Volatile var tables = ""
     @Volatile var title = ""
     @Volatile var lastJsonAt = 0L
     @Volatile var finished = false
@@ -36,11 +37,15 @@ class Capture {
     }
 
     @JavascriptInterface
-    fun page(text: String, scripts: String, title: String) {
+    fun page(text: String, scripts: String, title: String, tables: String) {
         this.text = text
+        this.tables = tables
         this.title = title
         inline = runCatching { JSONArray(scripts).let { a -> (0 until a.length()).map { a.getString(it) } } }.getOrDefault(emptyList())
     }
+
+    @Volatile var number = ""
+    private fun mentions(b: String) = number.length >= 6 && Carrier.clean(b).contains(number)
 
     fun all(): List<String> = synchronized(jsons) { jsons.map { it.second } } + inline
 
@@ -53,9 +58,15 @@ class Capture {
         r?.let { appendLine("Résultat : ${it.status.label} (${it.source}), ${it.events.size} événement(s)") }
         appendLine()
         appendLine("== Réponses JSON (${synchronized(jsons) { jsons.size }}) ==")
-        synchronized(jsons) { jsons.toList() }.forEach { (u, b) -> appendLine("-- $u (${b.length} car.)"); appendLine(b.take(1500)) }
+        synchronized(jsons) { jsons.toList() }.forEach { (u, b) ->
+            appendLine("-- $u (${b.length} car.)")
+            // Réponse qui cite le numéro : on la garde plus longue, c'est elle qui compte
+            appendLine(b.take(if (mentions(b)) 12000 else 1500))
+        }
         appendLine("== JSON intégré (${inline.size}) ==")
         inline.forEach { appendLine(it.take(1500)) }
+        appendLine("== Lignes de tableaux ==")
+        appendLine(tables.take(4000))
         appendLine("== Texte de la page ==")
         appendLine(text.take(6000))
     }
@@ -115,7 +126,7 @@ object Tracker {
 
     /** Ouvre la page officielle sans l'afficher et en tire le suivi. */
     suspend fun fetch(ctx: Context, p: Parcel, timeoutMs: Long = 40_000): Extract.Result = withContext(Dispatchers.Main) {
-        val cap = Capture()
+        val cap = Capture().apply { number = p.number }
         val wv = WebView(ctx.applicationContext)
         setup(wv, cap, headless = true)
         // Une WebView jamais affichée a une taille nulle : certaines pages n'affichent alors rien
@@ -131,7 +142,7 @@ object Tracker {
                 if (cap.error != null && el > 6000 && cap.all().isEmpty()) break
                 if (!cap.finished && el < 15_000) continue
                 grab(wv)
-                val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number) }
+                val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number, cap.tables) }
                 if (r.source == "introuvable" && el > 10_000) { best = r; break }
                 if (r.events.isNotEmpty() || r.status != St.UNKNOWN) {
                     stable = if (r == best) stable + 1 else 0
@@ -140,7 +151,7 @@ object Tracker {
                     if (stable >= 1 && System.currentTimeMillis() - cap.lastJsonAt > 3000) break
                 }
             }
-            if (best == null) { grab(wv); best = Extract.run(cap.all(), cap.text, p.number) }
+            if (best == null) { grab(wv); best = Extract.run(cap.all(), cap.text, p.number, cap.tables) }
             val r = best!!
             diag[p.id] = cap.diag(p.url, r)
             if (r.status == St.UNKNOWN && r.events.isEmpty() && cap.error != null) throw IllegalStateException(cap.error)

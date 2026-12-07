@@ -40,7 +40,7 @@ fun WebScreen(app: AppState, id: String) {
     val p = remember(id) { Store.get(id) } ?: return
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val cap = remember { Capture() }
+    val cap = remember { Capture().apply { number = p.number } }
     var reading by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var auto by remember { mutableStateOf<Job?>(null) }
@@ -84,7 +84,7 @@ fun WebScreen(app: AppState, id: String) {
 
 private suspend fun read(w: WebView, cap: Capture, p: Parcel, silent: Boolean, app: AppState) {
     Tracker.grab(w)
-    val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number) }
+    val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number, cap.tables) }
     Tracker.diag[p.id] = cap.diag(p.url, r)
     if (r.events.isEmpty() && r.status == St.UNKNOWN) {
         if (r.source == "introuvable") {
