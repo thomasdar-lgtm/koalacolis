@@ -123,6 +123,10 @@ object ShareParser {
 
     /** Contenu d'un code-barres : lien, texte ou numéro brut. */
     fun fromBarcode(raw: String): Guess? {
+        val n0 = Carrier.clean(raw)
+        // Étiquette Mondial Relay : code-barres de 26 chiffres, le n° d'expédition (8 chiffres) est aux positions 3 à 10
+        // ex. 56 17907334 0101008533267930 → 17907334 (étiquette réelle du 07/12/2026)
+        if (n0.length == 26 && n0.all { it.isDigit() }) return Guess(n0.substring(2, 10), Carrier.MONDIAL, "")
         parse(raw)?.let { return it }
         val n = Carrier.clean(raw)
         return if (n.length in 8..30 && n.count { it.isDigit() } >= 6) Guess(n, null, "") else null

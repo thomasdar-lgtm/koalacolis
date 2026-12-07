@@ -28,6 +28,13 @@ class CarrierTest {
     }
 
     @Test
+    fun codeBarresMondialRelay() {
+        val g = ShareParser.fromBarcode("56179073340101008533267930")!!
+        assertEquals("17907334", g.number)
+        assertEquals(Carrier.MONDIAL, g.carrier)
+    }
+
+    @Test
     fun partage() {
         val a = ShareParser.parse("Suivez votre colis : https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition=12345678&codePostal=40465")!!
         assertEquals("12345678", a.number); assertEquals(Carrier.MONDIAL, a.carrier); assertEquals("40465", a.postcode)
