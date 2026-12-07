@@ -97,11 +97,11 @@ fun EditScreen(app: AppState, start: Draft) {
             if (d.chosen.needsCp) {
                 Spacer(Modifier.height(16.dp))
                 Field(
-                    d.postcode, { d = d.copy(postcode = it.filter(Char::isDigit).take(5)) }, "Code postal du destinataire",
-                    keyboard = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    d.postcode, { d = d.copy(postcode = it.uppercase().filter { c -> c.isLetterOrDigit() || c == ' ' || c == '-' }.take(10)) }, "Code postal du destinataire",
+                    keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii),
                 )
                 Text(
-                    if (d.outgoing) "Celui de l'acheteur, indiqué sur le bordereau." else "Le tien, en général.",
+                    if (d.outgoing) "Celui de l'acheteur, indiqué sur le bordereau (France ou étranger)." else "Le tien, en général.",
                     Modifier.padding(start = 6.dp, top = 6.dp), color = Muted, fontSize = 12.sp,
                 )
             }

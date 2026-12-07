@@ -56,17 +56,19 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
         val num = Carrier.clean(d.number)
         if (num.length < 6) { msg("Numéro de suivi trop court"); return }
         val c = d.chosen
-        if (c.needsCp && d.postcode.length != 5) { msg("Mondial Relay demande le code postal du destinataire"); return }
-        if (c.needsCp) prefs.edit().putString("cp", d.postcode).apply()
+        // Codes postaux étrangers acceptés : Belgique/Luxembourg 4 chiffres, Pays-Bas « 1234 AB », Portugal « 1234-567 »…
+        val cpOk = d.postcode.trim().let { it.length in 3..10 && it.count(Char::isLetterOrDigit) >= 3 }
+        if (c.needsCp && !cpOk) { msg("Mondial Relay demande le code postal du destinataire"); return }
+        if (c.needsCp && d.postcode.trim().length == 5) prefs.edit().putString("cp", d.postcode.trim()).apply()
         val id = if (d.id == null) {
             if (Store.state.value.any { it.number == num && !it.archived }) { msg("Ce colis est déjà suivi"); return }
-            val p = Parcel(number = num, carrier = c, name = d.name.trim(), outgoing = d.outgoing, postcode = d.postcode)
+            val p = Parcel(number = num, carrier = c, name = d.name.trim(), outgoing = d.outgoing, postcode = d.postcode.trim())
             Store.add(p); p.id
         } else {
             val old = Store.get(d.id)
-            val reset = old != null && (old.number != num || old.carrier != c || old.postcode != d.postcode)
+            val reset = old != null && (old.number != num || old.carrier != c || old.postcode != d.postcode.trim())
             Store.update(d.id) {
-                val q = it.copy(number = num, carrier = c, name = d.name.trim(), outgoing = d.outgoing, postcode = d.postcode)
+                val q = it.copy(number = num, carrier = c, name = d.name.trim(), outgoing = d.outgoing, postcode = d.postcode.trim())
                 if (reset) q.copy(status = St.UNKNOWN, events = emptyList(), lastCheck = 0, lastError = null) else q
             }
             d.id
