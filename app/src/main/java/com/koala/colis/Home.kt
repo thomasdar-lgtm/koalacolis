@@ -1,5 +1,6 @@
 package com.koala.colis
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +26,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -43,8 +47,12 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun CarrierBadge(c: Carrier, size: Dp = 46.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(size / 3.4f)).background(c.bg), contentAlignment = Alignment.Center) {
-        Text(c.short, color = c.fg, fontWeight = FontWeight.Black, fontSize = (size.value * (if (c.short.length > 2) 0.3f else 0.36f)).sp, maxLines = 1)
+    val ctx = LocalContext.current
+    LaunchedEffect(c) { Logos.ensure(ctx, c) }
+    val logo = Logos.images[c]
+    Box(Modifier.size(size).clip(RoundedCornerShape(size / 3.4f)).background(if (logo != null) Color.White else c.bg), contentAlignment = Alignment.Center) {
+        if (logo != null) Image(logo, c.label, Modifier.fillMaxSize().padding(size / 7), contentScale = ContentScale.Fit)
+        else Text(c.short, color = c.fg, fontWeight = FontWeight.Black, fontSize = (size.value * (if (c.short.length > 2) 0.3f else 0.36f)).sp, maxLines = 1)
     }
 }
 
