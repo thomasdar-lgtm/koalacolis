@@ -1,0 +1,97 @@
+package com.koala.colis
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.Calendar
+import java.util.TimeZone
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class ExtractTest {
+    @Test
+    fun jsonFacon_laPoste() {
+        val j = """{"shipment":{"idShip":"6A12345678901","event":[
+            {"code":"DR1","label":"Votre colis est pris en charge par La Poste","date":"2026-12-05T10:12:00+01:00"},
+            {"code":"ET1","label":"Votre colis est en cours d'acheminement.","date":"2026-12-05T20:00:00+01:00"},
+            {"code":"DI1","label":"Votre colis est livré.","date":"2026-12-07T11:30:00+01:00"}]}}"""
+        val noise = """{"events":[{"name":"page_view","time":1765100000000}],"user":{"id":"abc"}}"""
+        val r = Extract.run(listOf(noise, j), "", "6A12345678901")
+        assertEquals(St.DELIVERED, r.status)
+        assertEquals(3, r.events.size)
+        assertEquals("Votre colis est livré.", r.events.first().label)
+    }
+
+    @Test
+    fun jsonFacon_mondialRelay_dateEtHeureSeparees() {
+        val j = """{"Expedition":"12345678","Evenements":[
+            {"Date":"05/12/2026","Heure":"08:00","Libelle":"Colis pris en charge par Mondial Relay"},
+            {"Date":"06/12/2026","Heure":"14:32","Libelle":"Colis disponible au Point Relais","Lieu":"DAX"}]}"""
+        val r = Extract.run(listOf(j), "", "12345678")
+        assertEquals(St.PICKUP, r.status)
+        val e = r.events.first()
+        assertEquals("DAX", e.place)
+        val c = Calendar.getInstance(TimeZone.getTimeZone("Europe/Paris")).apply { timeInMillis = e.t }
+        assertEquals(14, c.get(Calendar.HOUR_OF_DAY)); assertEquals(32, c.get(Calendar.MINUTE))
+    }
+
+    @Test
+    fun jsonImbrique_statutObjetEtEpoch() {
+        val j = """{"data":{"parcel":{"history":[
+            {"timestamp":1765011600,"status":{"code":"T","description":"Colis en transit vers le centre de tri"},"location":{"city":"Bordeaux"}},
+            {"timestamp":1765098000,"status":{"code":"O","description":"Colis en cours de livraison"},"location":{"city":"Dax"}}]}}}"""
+        val r = Extract.run(listOf(j), "", "14 chiffres")
+        assertEquals(St.OUT, r.status)
+        assertEquals("Dax", r.events.first().place)
+    }
+
+    @Test
+    fun texteSeul() {
+        val t = """Accueil
+            Suivre un colis
+            12345678901234
+            07/12/2026 09:15
+            Votre colis est en cours de livraison
+            06/12/2026 18:00
+            Colis arrivé sur le site de livraison
+            Votre colis est livré mais vous ne l'avez pas reçu ?""".trimIndent()
+        val r = Extract.run(emptyList(), t, "12345678901234")
+        assertEquals(St.OUT, r.status)
+        assertEquals(2, r.events.size)
+    }
+
+    @Test
+    fun texteSansDates() {
+        val t = "Mon compte\nNuméro 6A12345678901\nVotre colis est disponible dans votre bureau de poste\nUne question ?"
+        assertEquals(St.PICKUP, Extract.run(emptyList(), t, "6A12345678901").status)
+        assertEquals(St.UNKNOWN, Extract.run(emptyList(), "Accueil\nContact", "6A12345678901").status)
+    }
+
+    @Test
+    fun libelles() {
+        assertEquals(St.TRANSIT, Extract.statusOf("Votre colis sera livré demain"))
+        assertEquals(St.ISSUE, Extract.statusOf("Votre colis n'a pas pu être livré"))
+        assertEquals(St.ISSUE, Extract.statusOf("Avis de passage déposé"))
+        assertEquals(St.DELIVERED, Extract.statusOf("Colis livré au destinataire"))
+        assertEquals(St.DELIVERED, Extract.statusOf("Votre colis a été récupéré par son destinataire"))
+        assertEquals(St.INFO, Extract.statusOf("Colis en attente de prise en charge"))
+        assertEquals(St.TAKEN, Extract.statusOf("Colis déposé en Point Relais par l'expéditeur"))
+        assertEquals(St.OUT, Extract.statusOf("Out for delivery"))
+        assertNull(Extract.statusOf("Mentions légales"))
+    }
+
+    @Test
+    fun dates() {
+        val c = Calendar.getInstance(TimeZone.getTimeZone("Europe/Paris"))
+        c.timeInMillis = Extract.parseDate("lundi 7 décembre 2026 à 14h32")!!
+        assertEquals(7, c.get(Calendar.DAY_OF_MONTH)); assertEquals(11, c.get(Calendar.MONTH)); assertEquals(14, c.get(Calendar.HOUR_OF_DAY))
+        c.timeInMillis = Extract.parseDate("2026-12-07T10:00:00Z")!!
+        assertEquals(11, c.get(Calendar.HOUR_OF_DAY))
+        assertNotNull(Extract.parseDate("07.12.2026"))
+        assertNull(Extract.parseDate("Colis en transit"))
+    }
+}

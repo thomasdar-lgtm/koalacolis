@@ -1,0 +1,152 @@
+package com.koala.colis
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.util.Collections
+import kotlin.coroutines.resume
+
+/** Ce que la page de suivi a chargé et affiché. Appelé depuis le JavaScript de la page. */
+class Capture {
+    private val jsons = Collections.synchronizedList(mutableListOf<Pair<String, String>>())
+    @Volatile var inline: List<String> = emptyList()
+    @Volatile var text = ""
+    @Volatile var title = ""
+    @Volatile var lastJsonAt = 0L
+    @Volatile var finished = false
+    @Volatile var error: String? = null
+
+    @JavascriptInterface
+    fun json(url: String, body: String) {
+        if (jsons.size < 150) jsons += url to body
+        lastJsonAt = System.currentTimeMillis()
+    }
+
+    @JavascriptInterface
+    fun page(text: String, scripts: String, title: String) {
+        this.text = text
+        this.title = title
+        inline = runCatching { JSONArray(scripts).let { a -> (0 until a.length()).map { a.getString(it) } } }.getOrDefault(emptyList())
+    }
+
+    fun all(): List<String> = synchronized(jsons) { jsons.map { it.second } } + inline
+
+    /** Résumé lisible pour comprendre pourquoi un transporteur n'est pas lu. */
+    fun diag(url: String, r: Extract.Result?): String = buildString {
+        appendLine("Koalacolis ${BuildConfig.VERSION_NAME} — diagnostic")
+        appendLine("Page : $url")
+        appendLine("Titre : $title")
+        error?.let { appendLine("Erreur : $it") }
+        r?.let { appendLine("Résultat : ${it.status.label} (${it.source}), ${it.events.size} événement(s)") }
+        appendLine()
+        appendLine("== Réponses JSON (${synchronized(jsons) { jsons.size }}) ==")
+        synchronized(jsons) { jsons.toList() }.forEach { (u, b) -> appendLine("-- $u (${b.length} car.)"); appendLine(b.take(1500)) }
+        appendLine("== JSON intégré (${inline.size}) ==")
+        inline.forEach { appendLine(it.take(1500)) }
+        appendLine("== Texte de la page ==")
+        appendLine(text.take(6000))
+    }
+}
+
+object Tracker {
+    private var hookJs: String? = null
+    private var grabJs: String? = null
+    /** Dernier diagnostic par colis (en mémoire). */
+    val diag = Collections.synchronizedMap(mutableMapOf<String, String>())
+
+    private fun asset(ctx: Context, name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
+    fun hook(ctx: Context) = hookJs ?: asset(ctx, "hook.js").also { hookJs = it }
+    fun grabScript(ctx: Context) = grabJs ?: asset(ctx, "grab.js").also { grabJs = it }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun setup(wv: WebView, cap: Capture, headless: Boolean, onFinished: () -> Unit = {}) {
+        val ctx = wv.context
+        val js = hook(ctx)
+        wv.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            // Certains sites refusent les « WebView » : on se présente comme Chrome mobile
+            userAgentString = userAgentString.replace("; wv", "")
+            if (headless) blockNetworkImage = true
+        }
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
+        wv.addJavascriptInterface(cap, "KoalaCap")
+        val early = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+        if (early) runCatching { WebViewCompat.addDocumentStartJavaScript(wv, js, setOf("*")) }
+        wv.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                cap.finished = false
+                if (!early) view.evaluateJavascript(js, null)
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                cap.finished = true
+                onFinished()
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) cap.error = error.description?.toString() ?: "erreur réseau"
+            }
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val s = request.url.scheme ?: return true
+                return s != "http" && s != "https"
+            }
+        }
+    }
+
+    suspend fun grab(wv: WebView) = suspendCancellableCoroutine<Unit> { c ->
+        wv.evaluateJavascript(grabScript(wv.context)) { if (c.isActive) c.resume(Unit) }
+    }
+
+    /** Ouvre la page officielle sans l'afficher et en tire le suivi. */
+    suspend fun fetch(ctx: Context, p: Parcel, timeoutMs: Long = 40_000): Extract.Result = withContext(Dispatchers.Main) {
+        val cap = Capture()
+        val wv = WebView(ctx.applicationContext)
+        setup(wv, cap, headless = true)
+        // Une WebView jamais affichée a une taille nulle : certaines pages n'affichent alors rien
+        wv.measure(1080, 2340); wv.layout(0, 0, 1080, 2340)
+        wv.loadUrl(p.url)
+        val start = System.currentTimeMillis()
+        var best: Extract.Result? = null
+        var stable = 0
+        try {
+            while (System.currentTimeMillis() - start < timeoutMs) {
+                delay(2000)
+                val el = System.currentTimeMillis() - start
+                if (cap.error != null && el > 6000 && cap.all().isEmpty()) break
+                if (!cap.finished && el < 15_000) continue
+                grab(wv)
+                val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number) }
+                if (r.events.isNotEmpty() || r.status != St.UNKNOWN) {
+                    stable = if (r == best) stable + 1 else 0
+                    best = r
+                    // Deux lectures identiques et plus rien qui arrive : c'est bon
+                    if (stable >= 1 && System.currentTimeMillis() - cap.lastJsonAt > 3000) break
+                }
+            }
+            if (best == null) { grab(wv); best = Extract.run(cap.all(), cap.text, p.number) }
+            val r = best!!
+            diag[p.id] = cap.diag(p.url, r)
+            if (r.status == St.UNKNOWN && r.events.isEmpty() && cap.error != null) throw IllegalStateException(cap.error)
+            r
+        } finally {
+            wv.stopLoading()
+            wv.destroy()
+        }
+    }
+}

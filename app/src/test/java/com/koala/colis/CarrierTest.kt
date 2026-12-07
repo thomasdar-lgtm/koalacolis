@@ -1,0 +1,40 @@
+package com.koala.colis
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class CarrierTest {
+    @Test
+    fun detection() {
+        assertEquals(Carrier.LAPOSTE, Carrier.detect("6A12345678901").first())
+        assertEquals(Carrier.LAPOSTE, Carrier.detect("la 123 456 789 fr").first())
+        assertEquals(Carrier.CHRONOPOST, Carrier.detect("XY123456789FR").first())
+        assertEquals(Carrier.UPS, Carrier.detect("1Z999AA10123456784").first())
+        assertEquals(Carrier.MONDIAL, Carrier.detect("12345678").first())
+        assertEquals(Carrier.DPD, Carrier.detect("25012345678901").first())
+        assertEquals(Carrier.OTHER, Carrier.detect("ABC").first())
+    }
+
+    @Test
+    fun liens() {
+        assertTrue(Carrier.MONDIAL.url("12345678", "40465").contains("numeroExpedition=12345678&codePostal=40465"))
+        assertTrue(Carrier.LAPOSTE.url("6A12345678901").endsWith("code=6A12345678901"))
+    }
+
+    @Test
+    fun partage() {
+        val a = ShareParser.parse("Suivez votre colis : https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition=12345678&codePostal=40465")!!
+        assertEquals("12345678", a.number); assertEquals(Carrier.MONDIAL, a.carrier); assertEquals("40465", a.postcode)
+        val b = ShareParser.parse("Votre colis Colissimo 6A12345678901 arrive demain. Infos au 0612345678")!!
+        assertEquals("6A12345678901", b.number)
+        val c = ShareParser.parse("Ton colis DPD n° 25012345678901 est en route")!!
+        assertEquals("25012345678901", c.number)
+        assertEquals(null, ShareParser.parse("Rendez-vous à 18h chez Cindy"))
+    }
+}

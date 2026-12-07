@@ -1,0 +1,80 @@
+package com.koala.colis
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Captures de contrôle des écrans (téléphone type S25), avec des colis d'exemple. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
+class ScreenshotTest {
+    private val h = 3_600_000L
+
+    private fun seed(): List<Parcel> {
+        Store.init(ApplicationProvider.getApplicationContext())
+        val now = System.currentTimeMillis()
+        val list = listOf(
+            Parcel(number = "12345678", carrier = Carrier.MONDIAL, name = "Booster Écarlate et Violet", outgoing = false, postcode = "40465",
+                status = St.PICKUP, lastCheck = now - h / 3, events = listOf(
+                    Ev(now - 2 * h, "Colis disponible au Point Relais", "PONTONX-SUR-L'ADOUR"),
+                    Ev(now - 20 * h, "Colis en cours d'acheminement vers le Point Relais", "Agence de Mont-de-Marsan"),
+                    Ev(now - 40 * h, "Colis pris en charge par Mondial Relay"),
+                    Ev(now - 50 * h, "Colis déposé en Point Relais par l'expéditeur", "Toulouse"),
+                )),
+            Parcel(number = "6A12345678901", carrier = Carrier.LAPOSTE, name = "Pièces autoradio Golf", outgoing = false,
+                status = St.OUT, lastCheck = now - h, events = listOf(Ev(now - 3 * h, "Votre colis est en cours de livraison", "Dax"))),
+            Parcel(number = "1Z999AA10123456784", carrier = Carrier.UPS, name = "", outgoing = false, status = St.TRANSIT,
+                events = listOf(Ev(now - 30 * h, "Départ du centre de tri", "Paris"))),
+            Parcel(number = "25012345678901", carrier = Carrier.DPD, name = "Fourmilière", outgoing = false, status = St.UNKNOWN,
+                lastError = "Suivi introuvable sur la page officielle"),
+            Parcel(number = "6A99999999999", carrier = Carrier.LAPOSTE, name = "Lunettes", outgoing = false, status = St.DELIVERED,
+                events = listOf(Ev(now - 80 * h, "Votre colis est livré"))),
+            Parcel(number = "87654321", carrier = Carrier.MONDIAL, name = "Lot Dracaufeu pour Julie", outgoing = true, status = St.TAKEN,
+                events = listOf(Ev(now - 5 * h, "Colis pris en charge par Mondial Relay"))),
+        )
+        Store.setAll(list)
+        return list
+    }
+
+    private fun shoot(name: String, setup: (MainActivity) -> Unit = {}) {
+        val sc = ActivityScenario.launch(MainActivity::class.java)
+        sc.onActivity { setup(it) }
+        repeat(10) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(150) }
+        sc.onActivity { a ->
+            val v = a.window.decorView
+            val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(bmp))
+            val dir = File("build/shots").apply { mkdirs() }
+            File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        sc.close()
+    }
+
+    @Test
+    fun accueil() { seed(); shoot("1-accueil") }
+
+    @Test
+    fun envoyes() { seed(); shoot("2-envoyes") { it.app.tab = 1 } }
+
+    @Test
+    fun vide() {
+        Store.init(ApplicationProvider.getApplicationContext()); Store.setAll(emptyList())
+        shoot("3-vide")
+    }
+
+    @Test
+    fun fiche() { val l = seed(); shoot("4-fiche") { it.app.screen = Screen.Detail(l[0].id) } }
+
+    @Test
+    fun ajout() { seed(); shoot("5-ajout") { it.app.screen = Screen.Edit(Draft(number = "12345678", postcode = "40465")) } }
+}

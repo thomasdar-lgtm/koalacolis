@@ -1,0 +1,209 @@
+package com.koala.colis
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+fun CarrierBadge(c: Carrier, size: Dp = 46.dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size / 3.4f)).background(c.bg), contentAlignment = Alignment.Center) {
+        Text(c.short, color = c.fg, fontWeight = FontWeight.Black, fontSize = (size.value * (if (c.short.length > 2) 0.3f else 0.36f)).sp, maxLines = 1)
+    }
+}
+
+@Composable
+fun StatusPill(st: St, big: Boolean = false) {
+    Text(
+        st.label,
+        Modifier.clip(RoundedCornerShape(50)).background(st.color.copy(alpha = 0.16f)).padding(horizontal = if (big) 14.dp else 10.dp, vertical = if (big) 6.dp else 3.dp),
+        color = st.color, fontWeight = FontWeight.Bold, fontSize = if (big) 15.sp else 12.sp, maxLines = 1,
+    )
+}
+
+/** Barre de progression en 5 étapes. */
+@Composable
+fun Steps(st: St, modifier: Modifier = Modifier, h: Dp = 5.dp) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (i in 0..4) {
+            val on = st != St.UNKNOWN && i <= st.step
+            Box(Modifier.weight(1f).height(h).clip(RoundedCornerShape(h)).background(if (on) st.color else Line))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
+    val all by Store.state.collectAsState()
+    var menu by remember { mutableStateOf(false) }
+    var showArchived by remember { mutableStateOf(false) }
+    val mine = all.filter { it.outgoing == (app.tab == 1) }
+    val running = mine.filter { !it.archived && !it.done }.sortedByDescending { it.lastTime }
+    val delivered = mine.filter { !it.archived && it.done }.sortedByDescending { it.lastTime }
+    val archived = mine.filter { it.archived }.sortedByDescending { it.lastTime }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Logo(26)
+                Spacer(Modifier.weight(1f))
+                if (app.refreshingAll) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(22.dp), color = Yellow, strokeWidth = 2.5.dp)
+                } else IconBtn(G.Refresh) { app.refreshAll() }
+                IconBtn(G.More) { menu = true }
+            }
+            // Onglets
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).padding(4.dp),
+            ) {
+                listOf(G.In to "À recevoir", G.Out to "Envoyés").forEachIndexed { i, (g, label) ->
+                    val sel = app.tab == i
+                    val n = all.count { it.outgoing == (i == 1) && !it.archived && !it.done }
+                    Row(
+                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp)).background(if (sel) Yellow else Color.Transparent)
+                            .clickable { app.tab = i },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Glyph(g, if (sel) Navy else Soft, 18.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(label, color = if (sel) Navy else Soft, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                        if (n > 0) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "$n", Modifier.clip(CircleShape).background(if (sel) Navy else CardHi).padding(horizontal = 7.dp, vertical = 1.dp),
+                                color = if (sel) Yellow else Soft, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
+            }
+            PullToRefreshBox(isRefreshing = app.refreshingAll, onRefresh = { app.refreshAll() }, modifier = Modifier.weight(1f)) {
+                if (running.isEmpty() && delivered.isEmpty() && (archived.isEmpty() || !showArchived)) {
+                    Empty(
+                        if (app.tab == 0) "Aucun colis à recevoir" else "Aucun envoi en cours",
+                        "Ajoute un numéro de suivi, ou partage un SMS, un mail ou un lien de suivi vers Koalacolis.",
+                    ) {
+                        Pill("Ajouter un colis", primary = true, glyph = G.Plus) { app.newParcel() }
+                        if (archived.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            Pill("Voir les archives (${archived.size})", glyph = G.Archive) { showArchived = true }
+                        }
+                    }
+                } else LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 110.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(running, key = { it.id }) { ParcelCard(it, it.id in app.busy) { app.open(it.id) } }
+                    if (delivered.isNotEmpty()) {
+                        item { Section("Livrés") }
+                        items(delivered, key = { it.id }) { ParcelCard(it, it.id in app.busy, dim = true) { app.open(it.id) } }
+                    }
+                    if (archived.isNotEmpty()) {
+                        if (showArchived) {
+                            item { Section("Archivés") }
+                            items(archived, key = { it.id }) { ParcelCard(it, false, dim = true) { app.open(it.id) } }
+                        } else item {
+                            Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
+                                Pill("Voir les archives (${archived.size})", glyph = G.Archive) { showArchived = true }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(
+            Modifier.align(Alignment.BottomEnd).padding(20.dp).height(56.dp).clip(RoundedCornerShape(28.dp)).background(Yellow)
+                .clickable { app.newParcel() }.padding(horizontal = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Glyph(G.Plus, Navy, 22.dp)
+            Spacer(Modifier.width(10.dp))
+            Text("Ajouter", color = Navy, fontWeight = FontWeight.Black, fontSize = 16.sp)
+        }
+    }
+
+    if (menu) ActionSheet(
+        "Koalacolis ${BuildConfig.VERSION_NAME}",
+        listOf(
+            SheetItem(G.Archive, if (showArchived) "Masquer les archives" else "Afficher les archives") { showArchived = !showArchived },
+            SheetItem(G.Restore, "Vérifier les mises à jour") { checkUpdate() },
+        ),
+    ) { menu = false }
+}
+
+@Composable
+private fun Section(t: String) {
+    Text(t.uppercase(), Modifier.padding(top = 12.dp, start = 4.dp), color = Muted, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.2.sp)
+}
+
+@Composable
+fun ParcelCard(p: Parcel, busy: Boolean, dim: Boolean = false, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).border(1.dp, Line.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick).alpha(if (dim) 0.72f else 1f),
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+            CarrierBadge(p.carrier)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(p.title, Modifier.weight(1f), fontWeight = FontWeight.Black, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(8.dp))
+                    Text(ago(p.lastTime), color = Muted, fontSize = 12.sp)
+                }
+                Text(p.number, color = Muted, fontSize = 12.sp, maxLines = 1)
+                Spacer(Modifier.height(6.dp))
+                val last = p.events.firstOrNull()
+                Text(
+                    last?.label ?: (p.lastError ?: "Pas encore d'information"),
+                    color = if (last == null && p.lastError != null) Orange else Soft, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusPill(p.status)
+                    Spacer(Modifier.width(12.dp))
+                    Steps(p.status, Modifier.weight(1f))
+                }
+            }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp), color = Yellow, trackColor = Color.Transparent)
+    }
+}

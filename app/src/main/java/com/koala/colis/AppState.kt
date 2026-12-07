@@ -1,0 +1,122 @@
+package com.koala.colis
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+sealed class Screen {
+    data object Home : Screen()
+    data class Detail(val id: String) : Screen()
+    data class Edit(val draft: Draft) : Screen()
+    data class Web(val id: String) : Screen()
+}
+
+/** Formulaire d'ajout ou de modification. */
+data class Draft(
+    val id: String? = null,
+    val number: String = "",
+    val name: String = "",
+    val outgoing: Boolean = false,
+    val carrier: Carrier? = null,
+    val postcode: String = "",
+) {
+    /** Transporteur retenu : choisi à la main, sinon le plus probable. */
+    val chosen get() = carrier ?: Carrier.detect(number).firstOrNull() ?: Carrier.OTHER
+}
+
+class AppState(private val ctx: Context, private val scope: CoroutineScope) {
+    init { Store.init(ctx) }
+
+    var screen by mutableStateOf<Screen>(Screen.Home)
+    var tab by mutableStateOf(0)
+    val busy = mutableStateListOf<String>()
+    var refreshingAll by mutableStateOf(false)
+    val upd = UpdateState()
+
+    fun msg(s: String) = toast(ctx, s)
+
+    fun open(id: String) { screen = Screen.Detail(id) }
+
+    fun newParcel() { screen = Screen.Edit(Draft(outgoing = tab == 1, postcode = lastPostcode())) }
+
+    fun edit(p: Parcel) { screen = Screen.Edit(Draft(p.id, p.number, p.name, p.outgoing, p.carrier, p.postcode)) }
+
+    private val prefs get() = ctx.getSharedPreferences("koalacolis", Context.MODE_PRIVATE)
+    fun lastPostcode(): String = prefs.getString("cp", "") ?: ""
+
+    fun save(d: Draft) {
+        val num = Carrier.clean(d.number)
+        if (num.length < 6) { msg("Numéro de suivi trop court"); return }
+        val c = d.chosen
+        if (c.needsCp && d.postcode.length != 5) { msg("Mondial Relay demande le code postal du destinataire"); return }
+        if (c.needsCp) prefs.edit().putString("cp", d.postcode).apply()
+        val id = if (d.id == null) {
+            if (Store.state.value.any { it.number == num && !it.archived }) { msg("Ce colis est déjà suivi"); return }
+            val p = Parcel(number = num, carrier = c, name = d.name.trim(), outgoing = d.outgoing, postcode = d.postcode)
+            Store.add(p); p.id
+        } else {
+            val old = Store.get(d.id)
+            val reset = old != null && (old.number != num || old.carrier != c || old.postcode != d.postcode)
+            Store.update(d.id) {
+                val q = it.copy(number = num, carrier = c, name = d.name.trim(), outgoing = d.outgoing, postcode = d.postcode)
+                if (reset) q.copy(status = St.UNKNOWN, events = emptyList(), lastCheck = 0, lastError = null) else q
+            }
+            d.id
+        }
+        tab = if (d.outgoing) 1 else 0
+        screen = Screen.Detail(id)
+        refresh(id)
+    }
+
+    fun refresh(id: String) {
+        if (id in busy) return
+        busy += id
+        scope.launch {
+            val changed = runCatching { Sync.refresh(ctx, id, notify = false) }.getOrDefault(false)
+            busy -= id
+            val p = Store.get(id)
+            if (p?.lastError != null && screen == Screen.Detail(id)) msg(p.lastError)
+            else if (!changed && p != null && screen == Screen.Detail(id)) msg("Pas de nouveauté")
+        }
+    }
+
+    fun refreshAll() {
+        if (refreshingAll) return
+        val todo = Sync.active(Store.state.value)
+        if (todo.isEmpty()) { msg("Aucun colis en cours à actualiser"); return }
+        refreshingAll = true
+        scope.launch {
+            runCatching { Sync.refreshAll(ctx, notify = false) { id, on -> if (on) busy.add(id) else busy.remove(id); Unit } }
+            refreshingAll = false
+        }
+    }
+
+    fun archive(p: Parcel, on: Boolean) {
+        Store.update(p.id) { it.copy(archived = on) }
+        msg(if (on) "Colis archivé" else "Colis remis dans la liste")
+        screen = Screen.Home
+    }
+
+    fun delete(p: Parcel) {
+        Store.remove(p.id)
+        screen = Screen.Home
+        msg("Colis supprimé")
+    }
+
+    fun handleIntent(intent: Intent?) {
+        intent ?: return
+        intent.getStringExtra(Notif.EXTRA)?.let { id -> if (Store.get(id) != null) { screen = Screen.Detail(id); return } }
+        if (intent.action == Intent.ACTION_SEND) {
+            val text = listOfNotNull(intent.getStringExtra(Intent.EXTRA_SUBJECT), intent.getStringExtra(Intent.EXTRA_TEXT)).joinToString("\n")
+            val g = ShareParser.parse(text)
+            if (g == null) { msg("Aucun numéro de suivi trouvé dans ce partage"); return }
+            Store.state.value.firstOrNull { it.number == g.number }?.let { screen = Screen.Detail(it.id); return }
+            screen = Screen.Edit(Draft(number = g.number, carrier = g.carrier, outgoing = tab == 1, postcode = g.postcode.ifEmpty { lastPostcode() }))
+        }
+    }
+}

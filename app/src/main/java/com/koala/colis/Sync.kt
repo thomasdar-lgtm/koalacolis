@@ -1,0 +1,104 @@
+package com.koala.colis
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import java.util.concurrent.TimeUnit
+
+object Sync {
+    /** Colis suivis automatiquement : ni livrés, ni archivés, ni trop vieux. */
+    fun active(list: List<Parcel>) = list.filter { !it.archived && !it.done && System.currentTimeMillis() - it.created < 60L * 86_400_000 }
+
+    /** Actualise un colis. Renvoie true si quelque chose a changé. */
+    suspend fun refresh(ctx: Context, id: String, notify: Boolean): Boolean {
+        val p = Store.get(id) ?: return false
+        val r = runCatching { Tracker.fetch(ctx, p) }
+        val now = System.currentTimeMillis()
+        r.onFailure { e ->
+            Store.update(id) { it.copy(lastCheck = now, lastError = "Page injoignable (${e.message ?: "réseau"})") }
+            return false
+        }
+        val res = r.getOrThrow()
+        if (res.events.isEmpty() && res.status == St.UNKNOWN) {
+            Store.update(id) { it.copy(lastCheck = now, lastError = "Suivi introuvable sur la page officielle") }
+            return false
+        }
+        val old = Store.get(id) ?: return false
+        val events = res.events.ifEmpty { old.events }
+        val changed = res.status != old.status || events.firstOrNull() != old.events.firstOrNull()
+        Store.update(id) { it.copy(status = res.status, events = events, lastCheck = now, lastError = null) }
+        if (changed && notify && old.lastCheck > 0) Notif.show(ctx, Store.get(id) ?: return true)
+        return changed
+    }
+
+    suspend fun refreshAll(ctx: Context, notify: Boolean, onEach: (String, Boolean) -> Unit = { _, _ -> }) {
+        for (p in active(Store.state.value)) {
+            onEach(p.id, true)
+            refresh(ctx, p.id, notify)
+            onEach(p.id, false)
+        }
+    }
+
+    fun schedule(ctx: Context) {
+        val req = PeriodicWorkRequestBuilder<RefreshWorker>(1, TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("refresh", ExistingPeriodicWorkPolicy.KEEP, req)
+    }
+}
+
+class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        Store.init(applicationContext)
+        Sync.refreshAll(applicationContext, notify = true)
+        return Result.success()
+    }
+}
+
+object Notif {
+    private const val CHANNEL = "statut"
+    const val EXTRA = "parcel"
+
+    fun channel(ctx: Context) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Changements de statut", NotificationManager.IMPORTANCE_DEFAULT))
+        }
+    }
+
+    fun show(ctx: Context, p: Parcel) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        channel(ctx)
+        val open = PendingIntent.getActivity(
+            ctx, p.id.hashCode(),
+            Intent(ctx, MainActivity::class.java).putExtra(EXTRA, p.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val last = p.events.firstOrNull()?.label
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle("${p.title} · ${p.status.label}")
+            .setContentText(last ?: p.carrier.label)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(last ?: p.carrier.label))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        runCatching { NotificationManagerCompat.from(ctx).notify(p.id.hashCode(), n) }
+    }
+}
