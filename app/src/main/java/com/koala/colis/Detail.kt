@@ -107,7 +107,7 @@ fun DetailScreen(app: AppState, id: String) {
                             Spacer(Modifier.width(10.dp))
                             Text("Lecture…", color = Soft, fontWeight = FontWeight.Bold)
                         } else Pill("Actualiser", Modifier.weight(1f), primary = true, glyph = G.Refresh) { app.refresh(id) }
-                        Pill("Page web", Modifier.weight(1f), glyph = G.Link) { app.screen = Screen.Web(id) }
+                        Pill("Page web", Modifier.weight(1f), glyph = G.Link) { openInChrome(ctx, p.url) }
                     }
                     Spacer(Modifier.height(12.dp))
                     val err = p.lastError
@@ -127,7 +127,7 @@ fun DetailScreen(app: AppState, id: String) {
                 Spacer(Modifier.height(22.dp))
                 Text("Historique", fontWeight = FontWeight.Black, fontSize = 18.sp, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
                 if (p.events.isEmpty()) Text(
-                    "Rien de lu pour l'instant. Appuie sur Actualiser, ou ouvre la page web du transporteur : Koalacolis y lit le statut tout seul.",
+                    "Rien de lu pour l'instant. Appuie sur Actualiser, ou ouvre la page web du transporteur.",
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).padding(16.dp), color = Soft, fontSize = 14.sp,
                 )
             }
@@ -169,6 +169,13 @@ private fun EventRow(e: Ev, first: Boolean, last: Boolean, color: androidx.compo
             Text(fmtEvent(e.t) + if (e.place.isNotBlank()) " · ${e.place}" else "", color = Muted, fontSize = 12.sp)
         }
     }
+}
+
+/** Ouvre la page de suivi dans Chrome (ou le navigateur par défaut si Chrome est absent). */
+fun openInChrome(ctx: Context, url: String) {
+    val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val chrome = Intent(i).setPackage("com.android.chrome")
+    runCatching { ctx.startActivity(chrome) }.recoverCatching { ctx.startActivity(i) }
 }
 
 fun copy(ctx: Context, s: String) {
