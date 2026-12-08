@@ -42,7 +42,11 @@ object Sync {
             Store.update(id) {
                 // Sans historique, un ancien statut deviné n'a plus de raison d'être affiché
                 val q = if (it.events.isEmpty()) it.copy(status = St.UNKNOWN) else it
-                q.copy(lastCheck = now, lastError = if (res.source == "introuvable") notFoundMsg(it) else "Suivi introuvable sur la page officielle")
+                q.copy(lastCheck = now, lastError = when (res.source) {
+                    "introuvable" -> notFoundMsg(it)
+                    "bloque" -> "${it.carrier.label} bloque la lecture automatique (protection anti-robots). Touche « Page web » pour voir le suivi."
+                    else -> "Suivi introuvable sur la page officielle"
+                })
             }
             return false
         }

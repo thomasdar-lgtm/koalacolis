@@ -165,6 +165,7 @@ object Tracker {
                 grab(wv)
                 val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number, cap.tables) }
                 if (r.source == "introuvable" && el > 6_000) { best = r; break }
+                if (r.source == "bloque" && el > 8_000) { best = r; break }
                 if (r.events.isNotEmpty() || r.status != St.UNKNOWN) {
                     stable = if (r == best) stable + 1 else 0
                     best = r

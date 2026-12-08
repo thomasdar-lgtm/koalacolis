@@ -68,6 +68,7 @@ object Extract {
         if (fromTable.isNotEmpty()) return Result(statusOfEvents(fromTable), fromTable, "tableau")
         val fromText = textEvents(text)
         if (fromText.isNotEmpty()) return Result(statusOfEvents(fromText), fromText, "texte")
+        if (blocked(text)) return Result(St.UNKNOWN, emptyList(), "bloque")
         if (notFound(jsons, text)) return Result(St.UNKNOWN, emptyList(), "introuvable")
         val st = statusFromText(text, number)
         return Result(st ?: St.UNKNOWN, emptyList(), if (st != null) "texte" else "aucune")
@@ -77,6 +78,11 @@ object Extract {
         "il n existe pas de colis|aucun colis|n avons identifie aucun|introuvable|numero (de suivi |de colis )?(saisi )?(est )?(incorrect|invalide|n est pas valide)|" +
             "ne sommes pas en mesure de fournir les informations de suivi|no (shipment|package|parcel|information) found|not found|could not (be )?(found|located)"
     )
+
+    private val blockedRe = Regex("verification de securite en cours|performances et securite par cloudflare|checking (if the site connection is secure|your browser)|just a moment|verify you are human|verifiez que vous etes humain")
+
+    /** Page anti-robots (Cloudflare…) à la place du suivi : on ne la contourne pas. */
+    fun blocked(text: String): Boolean = lines(text).take(30).any { it.length <= 200 && blockedRe.containsMatchIn(norm(it)) }
 
     /** Le transporteur dit ne pas connaître ce numéro (réponse courte ou phrase de la page). */
     fun notFound(jsons: List<String>, text: String): Boolean =

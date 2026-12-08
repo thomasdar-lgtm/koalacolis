@@ -169,6 +169,15 @@ class ExtractTest {
     }
 
     @Test
+    fun dpdCloudflare() {
+        // Page réelle DPD (08/12) : vérification anti-robots à la place du suivi
+        val t = "trace.dpd.fr\nVérification de sécurité en cours\nCe site utilise un service de sécurité pour se protéger contre les bots malveillants.\nRay ID: a66acbff2c8cd0a2\nPerformances et sécurité par Cloudflare"
+        val r = Extract.run(emptyList(), t, "10684001931405")
+        assertEquals("bloque", r.source)
+        assertEquals(St.UNKNOWN, r.status)
+    }
+
+    @Test
     fun libelles() {
         assertEquals(St.TRANSIT, Extract.statusOf("Votre colis sera livré demain"))
         assertEquals(St.ISSUE, Extract.statusOf("Votre colis n'a pas pu être livré"))
