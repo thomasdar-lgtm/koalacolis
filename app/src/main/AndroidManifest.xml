@@ -46,6 +46,14 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- Envois transmis par KoaLabel (com.koala.label) -->
+        <receiver
+            android:name=".KoalabelReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.koala.colis.AJOUT_ENVOI" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".ParcelWidget"
             android:exported="true"
