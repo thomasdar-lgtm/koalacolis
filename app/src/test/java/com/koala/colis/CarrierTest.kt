@@ -45,6 +45,18 @@ class CarrierTest {
     }
 
     @Test
+    fun recherche() {
+        val p = Parcel(number = "17907334", carrier = Carrier.MONDIAL, name = "Lot Évoli pour Julie", outgoing = true,
+            events = listOf(Ev(0, "Colis disponible au Point Relais")))
+        assertTrue(Search.matches(p, "evoli"))
+        assertTrue(Search.matches(p, "julie mondial"))
+        assertTrue(Search.matches(p, "1790 7334"))
+        assertTrue(Search.matches(p, "relais"))
+        assertTrue(Search.matches(p, ""))
+        assertEquals(false, Search.matches(p, "pikachu"))
+    }
+
+    @Test
     fun partage() {
         val a = ShareParser.parse("Suivez votre colis : https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition=12345678&codePostal=40465")!!
         assertEquals("12345678", a.number); assertEquals(Carrier.MONDIAL, a.carrier); assertEquals("40465", a.postcode)

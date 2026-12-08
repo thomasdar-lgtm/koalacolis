@@ -101,10 +101,13 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
             .onSuccess { app.msg(if (it == 0) "Rien à restaurer : tous ces colis sont déjà là" else "$it colis restaurés") }
             .onFailure { app.msg("Restauration impossible : ${it.message}") }
     }
-    val mine = all.filter { it.outgoing == (app.tab == 1) }
+    var searching by remember { mutableStateOf(false) }
+    var q by remember { mutableStateOf("") }
+    val mine = all.filter { it.outgoing == (app.tab == 1) && Search.matches(it, q) }
     val running = mine.filter { !it.archived && !it.done }.sortedByDescending { it.lastTime }
     val delivered = mine.filter { !it.archived && it.done }.sortedByDescending { it.lastTime }
     val archived = mine.filter { it.archived }.sortedByDescending { it.lastTime }
+    val showArch = showArchived || q.isNotBlank() // une recherche fouille aussi les archives
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -114,6 +117,7 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
                 if (app.refreshingAll) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(22.dp), color = Yellow, strokeWidth = 2.5.dp)
                 } else IconBtn(G.Refresh) { app.refreshAll() }
+                IconBtn(if (searching) G.Close else G.Search) { searching = !searching; if (!searching) q = "" }
                 IconBtn(G.More) { menu = true }
             }
             // Onglets
@@ -141,12 +145,17 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
                     }
                 }
             }
+            if (searching) Field(
+                q, { q = it }, "Rechercher", placeholder = "Nom, numéro ou transporteur",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth(),
+            )
             val sugg by Suggestions.state.collectAsState()
             if (sugg.isNotEmpty()) SuggestionBox(sugg, app)
             else if (!detectOn && app.detectHint) DetectHint(app)
             PullToRefreshBox(isRefreshing = app.refreshingAll, onRefresh = { app.refreshAll() }, modifier = Modifier.weight(1f)) {
-                if (running.isEmpty() && delivered.isEmpty() && (archived.isEmpty() || !showArchived)) {
-                    Empty(
+                if (running.isEmpty() && delivered.isEmpty() && (archived.isEmpty() || !showArch)) {
+                    if (q.isNotBlank()) Empty("Aucun résultat", "Rien ne correspond à « $q » dans cet onglet.", glyph = G.Search) {}
+                    else Empty(
                         if (app.tab == 0) "Aucun colis à recevoir" else "Aucun envoi en cours",
                         "Ajoute un numéro de suivi, ou partage un SMS, un mail ou un lien de suivi vers Koalacolis.",
                     ) {
@@ -167,7 +176,7 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
                         items(delivered, key = { it.id }) { ParcelCard(it, it.id in app.busy, dim = true) { app.open(it.id) } }
                     }
                     if (archived.isNotEmpty()) {
-                        if (showArchived) {
+                        if (showArch) {
                             item { Section("Archivés") }
                             items(archived, key = { it.id }) { ParcelCard(it, false, dim = true) { app.open(it.id) } }
                         } else item {
@@ -304,5 +313,15 @@ private fun DetectHint(app: AppState) {
             Text("Autorise Koalacolis à lire tes notifications pour repérer les numéros de suivi (SMS, mails, Vinted…).", color = Muted, fontSize = 12.sp)
         }
         IconBtn(G.Close, Muted, 40) { app.hideDetectHint() }
+    }
+}
+
+object Search {
+    /** Recherche sans tenir compte des accents ni des majuscules ; le numéro se cherche aussi sans espaces. */
+    fun matches(p: Parcel, q: String): Boolean {
+        val n = Extract.norm(q).trim()
+        if (n.isEmpty()) return true
+        val hay = Extract.norm(listOf(p.name, p.carrier.label, p.events.firstOrNull()?.label ?: "").joinToString(" "))
+        return n.split(' ').filter { it.isNotEmpty() }.all { w -> hay.contains(w) || p.number.contains(Carrier.clean(w)) && Carrier.clean(w).isNotEmpty() }
     }
 }
