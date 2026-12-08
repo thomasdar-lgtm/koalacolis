@@ -16,7 +16,7 @@ import java.util.Locale
 
 /**
  * Délai de retrait en point relais (jours calendaires après l'arrivée) :
- * Mondial Relay 5 j ; La Poste 14 j en relais commerçant, 15 j en bureau de poste, 5 j en consigne ;
+ * Mondial Relay 5 j ; La Poste 8 j en relais commerçant, 15 j en bureau de poste, 5 j en consigne ;
  * Chronopost 7 j en relais Pickup. Autres transporteurs : 7 j, à titre indicatif.
  */
 object Pickup {
@@ -29,7 +29,8 @@ object Pickup {
             Carrier.LAPOSTE -> when {
                 Regex("consigne|locker|pick ?up station").containsMatchIn(n) -> 5 to true
                 n.contains("bureau de poste") -> 15 to true
-                else -> 14 to true
+                // Message réel de La Poste (04/12/2026) : « 5 jours en consigne Pickup et 8 jours en relais commerçant »
+                else -> 8 to true
             }
             Carrier.CHRONOPOST -> 7 to true
             else -> 7 to false

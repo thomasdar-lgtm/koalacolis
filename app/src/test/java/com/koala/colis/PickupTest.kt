@@ -27,7 +27,7 @@ class PickupTest {
             events = listOf(Ev(now, "Votre colis est disponible dans la consigne Pickup Station")))
         assertEquals(5, Pickup.deadline(consigne, now)!!.daysLeft)
         val relais = consigne.copy(events = listOf(Ev(now, "Votre colis est disponible chez votre commerçant Pickup")))
-        assertEquals(14, Pickup.deadline(relais, now)!!.daysLeft)
+        assertEquals(8, Pickup.deadline(relais, now)!!.daysLeft)
     }
 
     @Test
