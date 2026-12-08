@@ -42,6 +42,8 @@ data class UpdateInfo(val version: String, val url: String)
 class UpdateState {
     var info by mutableStateOf<UpdateInfo?>(null)
     var progress by mutableStateOf<Float?>(null)
+    /** Mise à jour téléchargée pendant que l'appli était en arrière-plan. */
+    var pending: File? = null
 }
 
 object Updater {
@@ -114,6 +116,8 @@ object Updater {
         )
     }
 
+    fun installSafe(ctx: Context, file: File) = runCatching { install(ctx, file) }.onFailure { toast(ctx, "Installation impossible") }
+
     fun install(ctx: Context, file: File) {
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
         ctx.startActivity(
@@ -125,6 +129,7 @@ object Updater {
 
 @Composable
 fun UpdateBanner(upd: UpdateState) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val info = upd.info ?: return
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -151,7 +156,9 @@ fun UpdateBanner(upd: UpdateState) {
                             val f = runCatching { Updater.download(ctx, info.url) { upd.progress = it } }.getOrNull()
                             upd.progress = null
                             if (f == null) toast(ctx, "Téléchargement impossible, vérifie ta connexion")
-                            else runCatching { Updater.install(ctx, f) }.onFailure { toast(ctx, "Installation impossible") }
+                            // Appli quittée pendant le téléchargement : l'installation attend le retour dans l'appli
+                            else if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) Updater.installSafe(ctx, f)
+                            else upd.pending = f
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Navy, contentColor = Yellow),

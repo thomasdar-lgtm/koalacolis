@@ -44,6 +44,11 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) app.handleIntent(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        app.upd.pending?.let { app.upd.pending = null; Updater.installSafe(this, it) }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         app.handleIntent(intent)
