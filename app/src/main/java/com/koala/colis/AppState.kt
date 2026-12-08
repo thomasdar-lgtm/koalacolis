@@ -30,7 +30,7 @@ data class Draft(
 }
 
 class AppState(private val ctx: Context, private val scope: CoroutineScope) {
-    init { Store.init(ctx); Suggestions.init(ctx) }
+    init { Store.init(ctx); Suggestions.init(ctx); runCatching { Sync.autoArchive() } }
 
     var screen by mutableStateOf<Screen>(Screen.Home)
     var tab by mutableStateOf(0)

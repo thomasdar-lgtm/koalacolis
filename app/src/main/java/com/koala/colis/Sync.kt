@@ -70,6 +70,14 @@ object Sync {
         }
     }
 
+    /** Colis livrés depuis plus de 7 jours : rangés dans les archives (toujours consultables). */
+    fun autoArchive(now: Long = System.currentTimeMillis()): Int {
+        val old = Store.state.value
+        val due = old.filter { it.done && !it.archived && now - it.lastTime > 7L * 86_400_000 }.map { it.id }.toSet()
+        if (due.isNotEmpty()) Store.setAll(old.map { if (it.id in due) it.copy(archived = true) else it })
+        return due.size
+    }
+
     fun notFoundMsg(p: Parcel) = "Le transporteur ne connaît pas encore ce colis : vérifie le numéro" +
         (if (p.carrier.needsCp) " et le code postal" else "") + ". Normal juste après la création du bordereau."
 
@@ -85,6 +93,7 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
     override suspend fun doWork(): Result {
         Store.init(applicationContext)
         Sync.refreshAll(applicationContext, notify = true)
+        runCatching { Sync.autoArchive() }
         runCatching { Pickup.remind(applicationContext) }
         return Result.success()
     }
