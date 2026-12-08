@@ -154,6 +154,8 @@ object Extract {
     private fun re(vararg alts: String) = Regex("(?<![a-z])(" + alts.joinToString("|") + ")")
 
     private val future = re("sera ", "seront ", "prevu", "devrait", "estim", "prochain", "a partir de", "attendu", "va etre")
+    /** Titre suivi d'une date (« Colis livré le ») : résumé de la page, pas une étape. */
+    private val unfinished = Regex("(?<![a-z])(le|du|au|depuis|entre|prevue|estimee)\\s*:?$")
     private val codeOnly = Regex("^[A-Z0-9_-]{1,6}$")
 
     private val rules: List<Pair<St, Regex>> = listOf(
@@ -393,7 +395,7 @@ object Extract {
             val label = when {
                 rest.count { it.isLetter() } >= 8 && statusOf(rest) != null -> rest
                 else -> listOfNotNull(ls.getOrNull(i + 1), ls.getOrNull(i + 2), ls.getOrNull(i - 1))
-                    .firstOrNull { it.length in 4..200 && !isDateLike(it) && statusOf(it) != null && !it.contains('?') }
+                    .firstOrNull { it.length in 4..200 && !isDateLike(it) && statusOf(it) != null && !it.contains('?') && !unfinished.containsMatchIn(norm(it)) }
             } ?: continue
             out += Ev(t, tidy(label))
         }
