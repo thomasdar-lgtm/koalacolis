@@ -2,6 +2,8 @@ package com.koala.colis
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -150,14 +152,20 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth(),
             )
             val sugg by Suggestions.state.collectAsState()
-            if (sugg.isNotEmpty()) SuggestionBox(sugg, app)
-            else if (!detectOn && app.detectHint) DetectHint(app)
+            // Encadré en tête de liste : il défile avec les colis au lieu de rester fixe par-dessus
+            val header: (@Composable (Dp) -> Unit)? = when {
+                sugg.isNotEmpty() -> { pad -> SuggestionBox(sugg, app, pad) }
+                !detectOn && app.detectHint -> { pad -> DetectHint(app, pad) }
+                else -> null
+            }
             PullToRefreshBox(isRefreshing = app.refreshingAll, onRefresh = { app.refreshAll() }, modifier = Modifier.weight(1f)) {
-                if (running.isEmpty() && delivered.isEmpty() && (archived.isEmpty() || !showArch)) {
-                    if (q.isNotBlank()) Empty("Aucun résultat", "Rien ne correspond à « $q » dans cet onglet.", glyph = G.Search) {}
+                if (running.isEmpty() && delivered.isEmpty() && (archived.isEmpty() || !showArch)) Column(Modifier.fillMaxSize()) {
+                    header?.invoke(16.dp)
+                    if (q.isNotBlank()) Empty("Aucun résultat", "Rien ne correspond à « $q » dans cet onglet.", Modifier.weight(1f), glyph = G.Search) {}
                     else Empty(
                         if (app.tab == 0) "Aucun colis à recevoir" else "Aucun envoi en cours",
                         "Ajoute un numéro de suivi, ou partage un SMS, un mail ou un lien de suivi vers Koalacolis.",
+                        Modifier.weight(1f),
                     ) {
                         Pill("Ajouter un colis", primary = true, glyph = G.Plus) { app.newParcel() }
                         if (archived.isNotEmpty()) {
@@ -170,6 +178,7 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 110.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    if (header != null) item(key = "entete") { header(0.dp) }
                     items(running, key = { it.id }) { ParcelCard(it, it.id in app.busy) { app.open(it.id) } }
                     if (delivered.isNotEmpty()) {
                         item { Section("Livrés") }
@@ -271,10 +280,10 @@ fun ParcelCard(p: Parcel, busy: Boolean, dim: Boolean = false, onClick: () -> Un
 }
 
 @Composable
-private fun SuggestionBox(list: List<Suggestion>, app: AppState) {
+private fun SuggestionBox(list: List<Suggestion>, app: AppState, pad: Dp) {
     val ctx = LocalContext.current
     Column(
-        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card)
+        Modifier.padding(horizontal = pad, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card)
             .border(1.5.dp, Yellow.copy(alpha = 0.7f), RoundedCornerShape(20.dp)).padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -303,10 +312,10 @@ private fun SuggestionBox(list: List<Suggestion>, app: AppState) {
 }
 
 @Composable
-private fun DetectHint(app: AppState) {
+private fun DetectHint(app: AppState, pad: Dp) {
     val ctx = LocalContext.current
     Row(
-        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card)
+        Modifier.padding(horizontal = pad, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card)
             .clickable { Suggestions.openSettings(ctx) }.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
