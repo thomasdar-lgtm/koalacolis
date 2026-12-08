@@ -260,11 +260,10 @@ fun ParcelCard(p: Parcel, busy: Boolean, dim: Boolean = false, onClick: () -> Un
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusPill(p.status)
-                    Spacer(Modifier.width(12.dp))
-                    Steps(p.status, Modifier.weight(1f))
-                }
+                // Barre sur toute la largeur, sous le statut : même taille sur toutes les cartes
+                StatusPill(p.status)
+                Spacer(Modifier.height(8.dp))
+                Steps(p.status, Modifier.fillMaxWidth())
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp), color = Yellow, trackColor = Color.Transparent)
