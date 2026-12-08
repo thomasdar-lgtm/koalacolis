@@ -207,7 +207,12 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
             SheetItem(G.Backup, "Sauvegarder les colis (fichier ou Drive)") { saveTo.launch(Backup.fileName()) },
             SheetItem(G.Restore, "Restaurer une sauvegarde") { openFrom.launch(arrayOf("application/json", "application/octet-stream", "*/*")) },
             SheetItem(G.Refresh, "Vérifier les mises à jour") { checkUpdate() },
-        ),
+        ) + Diags.count(ctx).let { n ->
+            if (n == 0) emptyList() else listOf(
+                SheetItem(G.Info, "Envoyer les diagnostics ($n colis)") { Diags.share(ctx) },
+                SheetItem(G.Trash, "Effacer les diagnostics") { Diags.clear(ctx); app.msg("Diagnostics effacés") },
+            )
+        },
     ) { menu = false }
 }
 

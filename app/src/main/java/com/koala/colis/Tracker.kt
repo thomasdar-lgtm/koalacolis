@@ -176,6 +176,7 @@ object Tracker {
             if (best == null) { grab(wv); best = Extract.run(cap.all(), cap.text, p.number, cap.tables) }
             val r = best!!
             diag[p.id] = cap.diag(p.url, r) + "\nDurée de lecture : ${(System.currentTimeMillis() - start) / 100 / 10.0} s"
+            Diags.record(ctx, p, diag[p.id]!!, if (cap.error != null && r.events.isEmpty()) null else r)
             if (r.status == St.UNKNOWN && r.events.isEmpty() && cap.error != null) throw IllegalStateException(cap.error)
             r
         } finally {

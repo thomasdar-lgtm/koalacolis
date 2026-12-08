@@ -86,6 +86,7 @@ private suspend fun read(w: WebView, cap: Capture, p: Parcel, silent: Boolean, a
     Tracker.grab(w)
     val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number, cap.tables) }
     Tracker.diag[p.id] = cap.diag(p.url, r)
+    Diags.record(w.context, p, Tracker.diag[p.id]!!, r)
     if (r.events.isEmpty() && r.status == St.UNKNOWN) {
         if (r.source == "introuvable") {
             Store.update(p.id) { q -> (if (q.events.isEmpty()) q.copy(status = St.UNKNOWN) else q).copy(lastCheck = System.currentTimeMillis(), lastError = Sync.notFoundMsg(q)) }
