@@ -246,3 +246,14 @@ fun Empty(title: String, sub: String, modifier: Modifier = Modifier, glyph: G = 
         content()
     }
 }
+
+/** « Livraison prévue aujourd'hui / demain / ven. 12 déc. » */
+fun etaLabel(t: Long): String {
+    fun day(x: Long) = java.util.Calendar.getInstance().apply { timeInMillis = x; set(java.util.Calendar.HOUR_OF_DAY, 12); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+    val diff = Math.round((day(t) - day(System.currentTimeMillis())) / 86_400_000.0).toInt()
+    return "Livraison prévue " + when (diff) {
+        0 -> "aujourd'hui"
+        1 -> "demain"
+        else -> "le " + SimpleDateFormat("EEE d MMM", Locale.FRENCH).format(Date(t))
+    }
+}

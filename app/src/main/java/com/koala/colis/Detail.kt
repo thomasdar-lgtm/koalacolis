@@ -85,6 +85,17 @@ fun DetailScreen(app: AppState, id: String) {
                             Text(it, Modifier.weight(1f), color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Clip)
                         }
                     }
+                    if (p.eta > 0 && !p.done && Pickup.deadline(p) == null) {
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Blue.copy(alpha = 0.12f)).padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Glyph(G.Truck, Blue, 20.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text(etaLabel(p.eta), color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                    }
                     Pickup.deadline(p)?.let { dl ->
                         val col = if (dl.daysLeft <= 1) Red else Yellow
                         Spacer(Modifier.height(14.dp))

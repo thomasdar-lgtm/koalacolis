@@ -96,6 +96,6 @@ private suspend fun read(w: WebView, cap: Capture, p: Parcel, silent: Boolean, a
     val old = Store.get(p.id) ?: return
     val events = r.events.ifEmpty { old.events }
     val changed = r.status != old.status || events.firstOrNull() != old.events.firstOrNull()
-    Store.update(p.id) { it.copy(status = r.status, events = events, lastCheck = System.currentTimeMillis(), lastError = null) }
+    Store.update(p.id) { it.copy(status = r.status, events = events, lastCheck = System.currentTimeMillis(), lastError = null, eta = r.eta) }
     if (changed || !silent) app.msg("Statut lu : ${r.status.label}" + if (r.events.isNotEmpty()) " (${r.events.size} étapes)" else "")
 }

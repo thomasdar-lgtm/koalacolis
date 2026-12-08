@@ -49,7 +49,7 @@ object Sync {
         val old = Store.get(id) ?: return false
         val events = res.events.ifEmpty { old.events }
         val changed = res.status != old.status || events.firstOrNull() != old.events.firstOrNull()
-        Store.update(id) { it.copy(status = res.status, events = events, lastCheck = now, lastError = null) }
+        Store.update(id) { it.copy(status = res.status, events = events, lastCheck = now, lastError = null, eta = res.eta) }
         if (changed && notify && old.lastCheck > 0) Notif.show(ctx, Store.get(id) ?: return true)
         return changed
     }

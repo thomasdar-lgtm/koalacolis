@@ -13,11 +13,54 @@ import java.util.TimeZone
  * Aucune règle propre à un transporteur : ça résiste mieux aux changements de site.
  */
 object Extract {
-    data class Result(val status: St, val events: List<Ev>, val source: String)
+    data class Result(val status: St, val events: List<Ev>, val source: String, val eta: Long = 0)
 
     private val paris: TimeZone = TimeZone.getTimeZone("Europe/Paris")
 
     fun run(jsons: List<String>, text: String, number: String, tables: String = ""): Result {
+        val r = core(jsons, text, number, tables)
+        return if (r.status == St.DELIVERED) r else r.copy(eta = eta(jsons, text, number) ?: 0)
+    }
+
+    // ---------- Date de livraison prévue ----------
+
+    private val etaText = Regex("(livraison|livre|arrivee|remise) (estimee|prevue|attendue)|date (estimee|prevue) de livraison|sera livre|estimated delivery|scheduled delivery|expected delivery|livraison (le|entre|a partir)")
+    private val etaKey = Regex("estimat|expected|scheduled|planned|prevue|previsionnel|eta$|deliverydate|delivery_date|promise", RegexOption.IGNORE_CASE)
+
+    /** Date de livraison annoncée par le transporteur (jamais une date passée). */
+    fun eta(jsons: List<String>, text: String, number: String): Long? {
+        val min = System.currentTimeMillis() - 36L * 3_600_000
+        val ls = lines(text)
+        for (i in ls.indices) {
+            if (ls[i].length > 160 || !etaText.containsMatchIn(norm(ls[i]))) continue
+            for (j in i..minOf(i + 2, ls.lastIndex)) parseDate(ls[j])?.takeIf { it >= min }?.let { return it }
+        }
+        val num = Carrier.clean(number)
+        for (raw in jsons) {
+            if (num.length >= 6 && !Carrier.clean(raw).contains(num)) continue
+            val root = runCatching { if (raw.trimStart().startsWith("[")) JSONArray(raw) else JSONObject(raw) }.getOrNull() ?: continue
+            etaJson(root, 0, min)?.let { return it }
+        }
+        return null
+    }
+
+    private fun etaJson(v: Any?, d: Int, min: Long): Long? {
+        if (d > 10) return null
+        when (v) {
+            is JSONObject -> for (k in v.keys()) {
+                val x = v.opt(k)
+                if (etaKey.containsMatchIn(k) && (x is String || x is Number)) {
+                    val t = if (x is Number) epoch(x) else parseDate(x.toString())
+                    if (t != null && t >= min) return t
+                }
+                etaJson(x, d + 1, min)?.let { return it }
+            }
+            is JSONArray -> for (i in 0 until v.length()) etaJson(v.opt(i), d + 1, min)?.let { return it }
+        }
+        return null
+    }
+
+    private fun core(jsons: List<String>, text: String, number: String, tables: String): Result {
         val fromJson = bestJsonEvents(jsons, number)
         if (fromJson.isNotEmpty()) return Result(statusOfEvents(fromJson), fromJson, "json")
         // Historique en tableau : lignes de la page (même repliées) ou HTML glissé dans une réponse JSON

@@ -33,7 +33,7 @@ class ScreenshotTest {
                 )),
             Parcel(number = "6A12345678901", carrier = Carrier.LAPOSTE, name = "Pièces autoradio Golf", outgoing = false,
                 status = St.OUT, lastCheck = now - h, events = listOf(Ev(now - 3 * h, "Votre colis est en cours de livraison", "Dax"))),
-            Parcel(number = "1Z999AA10123456784", carrier = Carrier.UPS, name = "", outgoing = false, status = St.TRANSIT,
+            Parcel(number = "1Z999AA10123456784", carrier = Carrier.UPS, name = "", outgoing = false, status = St.TRANSIT, eta = now + 50 * h,
                 events = listOf(Ev(now - 30 * h, "Départ du centre de tri", "Paris"))),
             Parcel(number = "25012345678901", carrier = Carrier.DPD, name = "Fourmilière", outgoing = false, status = St.UNKNOWN,
                 lastError = "Suivi introuvable sur la page officielle"),

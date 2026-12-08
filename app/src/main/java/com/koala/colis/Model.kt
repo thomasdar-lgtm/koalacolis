@@ -36,6 +36,8 @@ data class Parcel(
     val lastCheck: Long = 0,
     val lastError: String? = null,
     val archived: Boolean = false,
+    /** Livraison prévue annoncée par le transporteur (0 = inconnue). */
+    val eta: Long = 0,
 ) {
     val title get() = name.ifBlank { carrier.label }
     val done get() = status == St.DELIVERED
@@ -88,7 +90,7 @@ object Store {
                 put("id", p.id); put("number", p.number); put("carrier", p.carrier.name); put("name", p.name)
                 put("outgoing", p.outgoing); put("postcode", p.postcode); put("created", p.created)
                 put("status", p.status.name); put("lastCheck", p.lastCheck); put("lastError", p.lastError ?: "")
-                put("archived", p.archived)
+                put("archived", p.archived); put("eta", p.eta)
                 put("events", JSONArray().apply {
                     p.events.forEach { e -> put(JSONObject().put("t", e.t).put("label", e.label).put("place", e.place)) }
                 })
@@ -111,7 +113,7 @@ object Store {
                     val e = ev.getJSONObject(j); Ev(e.getLong("t"), e.getString("label"), e.optString("place"))
                 },
                 lastCheck = o.optLong("lastCheck"), lastError = o.optString("lastError").ifBlank { null },
-                archived = o.optBoolean("archived"),
+                archived = o.optBoolean("archived"), eta = o.optLong("eta"),
             )
         }
     }

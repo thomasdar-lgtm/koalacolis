@@ -3,6 +3,7 @@ package com.koala.colis
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -129,6 +130,24 @@ class ExtractTest {
         val r2 = Extract.run(listOf(json), t, "XW694355721TS")
         assertEquals(St.TAKEN, r2.status)
         assertEquals("Dax", r2.events.first().place)
+    }
+
+    @Test
+    fun livraisonPrevue() {
+        val futur = java.util.Calendar.getInstance(TimeZone.getTimeZone("Europe/Paris")).apply { add(java.util.Calendar.DAY_OF_YEAR, 4) }
+        val jj = "%02d/%02d/%d".format(futur.get(java.util.Calendar.DAY_OF_MONTH), futur.get(java.util.Calendar.MONTH) + 1, futur.get(java.util.Calendar.YEAR))
+        // Texte Chronopost réel (07/12) : « Date de livraison estimée » puis la date sur la ligne suivante
+        val t = "Suivez\nvotre colis\nDate de livraison estimée\n$jj de 08:00 à 18:00\nLes étapes de ma livraison"
+        val dom = "lundi 07/12/2026 ¦ 08:36 ¦ Colis en cours de préparation chez l'expéditeur"
+        val r = Extract.run(emptyList(), t, "XW694355721TS", dom)
+        val c = java.util.Calendar.getInstance(TimeZone.getTimeZone("Europe/Paris")).apply { timeInMillis = r.eta }
+        assertEquals(futur.get(java.util.Calendar.DAY_OF_YEAR), c.get(java.util.Calendar.DAY_OF_YEAR))
+        // Clé JSON (format courant chez les transporteurs)
+        val iso = "%d-%02d-%02d".format(futur.get(java.util.Calendar.YEAR), futur.get(java.util.Calendar.MONTH) + 1, futur.get(java.util.Calendar.DAY_OF_MONTH))
+        val j = """{"tracking":"1Z001A5V0423487145","estimatedDeliveryDate":"$iso","events":[{"date":"2026-12-07T10:00:00Z","label":"Colis pris en charge"},{"date":"2026-12-07T12:00:00Z","label":"En transit"}]}"""
+        assertTrue(Extract.run(listOf(j), "", "1Z001A5V0423487145").eta > 0)
+        // Date passée ignorée, colis livré sans date prévue
+        assertEquals(0L, Extract.run(emptyList(), "Livraison estimée\n01/01/2020", "X").eta)
     }
 
     @Test
