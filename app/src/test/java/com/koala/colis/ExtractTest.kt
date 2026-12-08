@@ -151,6 +151,24 @@ class ExtractTest {
     }
 
     @Test
+    fun glsCodesEtTexte() {
+        // Réponse et page réelles GLS (08/12) : la réponse ne contient que des codes, l'historique lisible est dans la page
+        val j = """{"colis":{"trackid":"ZMZE9RQU","statutColis":"LIL"},"evenements":[
+            {"typeEvenement":"INF","datereference":"2026-11-24 09:27:00.0","statutEvenement":"LIL"},
+            {"typeEvenement":"LIV","datereference":"2026-11-24 09:26:32.0","statutEvenement":"LTL"},
+            {"typeEvenement":"TRV","datereference":"2026-11-24 07:55:49.0","statutEvenement":"TRV"},
+            {"typeEvenement":"CON","datereference":"2026-11-19 16:45:55.0","statutEvenement":"CON"}]}"""
+        val t = "Votre colis a été déposé à l'endroit demandé\nVotre colis est livré\nColis livré le\n24/11/2026\nColis\nZMZE9RQU\nHistorique\n" +
+            "24/11/2026  09:27\nLivraison en lieu sûr\n24/11/2026  07:55\nColis en cours de livraison\n24/11/2026  07:08\nColis réceptionné en agence de livraison\n" +
+            "24/11/2026  00:00\nColis en cours d'acheminement\n23/11/2026  10:44\nColis expédié\n19/11/2026  16:45\nColis bientôt disponible sur notre réseau\nGLS France"
+        val r = Extract.run(listOf(j), t, "ZMZE9RQU")
+        assertEquals(St.DELIVERED, r.status)
+        assertEquals(6, r.events.size)
+        assertEquals("Livraison en lieu sûr", r.events.first().label)
+        assertEquals(St.INFO, Extract.statusOf("Colis bientôt disponible sur notre réseau"))
+    }
+
+    @Test
     fun libelles() {
         assertEquals(St.TRANSIT, Extract.statusOf("Votre colis sera livré demain"))
         assertEquals(St.ISSUE, Extract.statusOf("Votre colis n'a pas pu être livré"))

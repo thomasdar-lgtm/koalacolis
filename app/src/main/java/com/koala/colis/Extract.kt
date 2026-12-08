@@ -154,7 +154,12 @@ object Extract {
     private fun re(vararg alts: String) = Regex("(?<![a-z])(" + alts.joinToString("|") + ")")
 
     private val future = re("sera ", "seront ", "prevu", "devrait", "estim", "prochain", "a partir de", "attendu", "va etre")
+    private val codeOnly = Regex("^[A-Z0-9_-]{1,6}$")
+
     private val rules: List<Pair<St, Regex>> = listOf(
+        // Tournures trompeuses à traiter avant les règles générales (GLS)
+        St.INFO to re("bientot disponible sur (notre|le) reseau", "disponible sur notre reseau"),
+        St.DELIVERED to re("livraison en lieu sur", "livre en lieu sur", "depose a l endroit demande", "deposee? en lieu sur"),
         St.ISSUE to re(
             "n a pas pu etre (livre|distribue|remis)", "pas pu etre (livre|distribue)", "non (livre|distribue)", "echec",
             "incident", "anomalie", "retour(ne)? (a|vers) l expediteur", "en retour", "refuse", "adresse (incomplete|incorrecte|erronee)",
@@ -227,6 +232,8 @@ object Extract {
                 val score = evs.size * 10 + distinct * 2 + known * 5 + (if (mentions) 60 else 0)
                 // Un seul événement sans lien avec le numéro : trop douteux
                 if (evs.size < 2 && !mentions) continue
+                // Libellés qui ne sont que des codes internes (GLS : « LIV », « TRV »…) : le texte de la page est plus parlant
+                if (evs.count { codeOnly.matches(it.label) } * 2 > evs.size) continue
                 if (score > bestScore) { bestScore = score; best = evs }
             }
         }
