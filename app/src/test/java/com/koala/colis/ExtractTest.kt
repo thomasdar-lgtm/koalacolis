@@ -178,6 +178,15 @@ class ExtractTest {
     }
 
     @Test
+    fun menusIgnores() {
+        // Page réelle du suivi universel (08/12) : aucun résultat, seulement des menus sous le numéro
+        val t = "Suivi des colis et des livraisons\n1068400193140533645871187\nTrack any package, freight and shipment\n" +
+            "Having bought in the online store always want to know where the package is now?\nTo find out where your parcel is\n" +
+            "What is a tracking number?\nTracking eBay order\nDelivery time\nSUIVI\nSuivi USPS\nSuivi du fret\nHub de fret maritime\nColis bloqué en transit"
+        assertEquals(St.UNKNOWN, Extract.run(emptyList(), t, "10684001931405").status)
+    }
+
+    @Test
     fun libelles() {
         assertEquals(St.TRANSIT, Extract.statusOf("Votre colis sera livré demain"))
         assertEquals(St.ISSUE, Extract.statusOf("Votre colis n'a pas pu être livré"))

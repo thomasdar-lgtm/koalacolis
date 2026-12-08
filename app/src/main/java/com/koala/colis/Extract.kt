@@ -422,7 +422,8 @@ object Extract {
         val at = ls.indexOfFirst { num.length >= 6 && Carrier.clean(it).contains(num) }
         // Sans le numéro sur la page, le texte n'est que menus et publicités : on ne devine rien
         if (at < 0) return null
-        val zone = ls.drop(at).take(25)
+        // Juste sous le numéro seulement : plus bas, ce sont des menus (« Hub de fret », « Colis bloqué en transit »…)
+        val zone = ls.drop(at).take(8)
         return zone.filter { it.length in 4..120 && !it.contains('?') }.firstNotNullOfOrNull { statusOf(it) }
     }
 }
