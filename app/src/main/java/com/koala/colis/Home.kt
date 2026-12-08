@@ -27,6 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.collectAsState
@@ -87,6 +89,18 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
     val ctx = LocalContext.current
     var detectOn by remember { mutableStateOf(Suggestions.enabled(ctx)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { detectOn = Suggestions.enabled(ctx) }
+    val saveTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        runCatching { Backup.write(ctx, uri) }
+            .onSuccess { app.msg("Sauvegarde faite : $it colis") }
+            .onFailure { app.msg("Sauvegarde impossible : ${it.message}") }
+    }
+    val openFrom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        runCatching { Backup.read(ctx, uri) }
+            .onSuccess { app.msg(if (it == 0) "Rien à restaurer : tous ces colis sont déjà là" else "$it colis restaurés") }
+            .onFailure { app.msg("Restauration impossible : ${it.message}") }
+    }
     val mine = all.filter { it.outgoing == (app.tab == 1) }
     val running = mine.filter { !it.archived && !it.done }.sortedByDescending { it.lastTime }
     val delivered = mine.filter { !it.archived && it.done }.sortedByDescending { it.lastTime }
@@ -181,7 +195,9 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
         listOf(
             SheetItem(G.Archive, if (showArchived) "Masquer les archives" else "Afficher les archives") { showArchived = !showArchived },
             SheetItem(G.Bell, if (detectOn) "Détection auto des colis : activée" else "Activer la détection auto des colis") { Suggestions.openSettings(ctx) },
-            SheetItem(G.Restore, "Vérifier les mises à jour") { checkUpdate() },
+            SheetItem(G.Backup, "Sauvegarder les colis (fichier ou Drive)") { saveTo.launch(Backup.fileName()) },
+            SheetItem(G.Restore, "Restaurer une sauvegarde") { openFrom.launch(arrayOf("application/json", "application/octet-stream", "*/*")) },
+            SheetItem(G.Refresh, "Vérifier les mises à jour") { checkUpdate() },
         ),
     ) { menu = false }
 }
