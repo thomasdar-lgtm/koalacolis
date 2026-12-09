@@ -131,7 +131,9 @@ class NotifWatcher : NotificationListenerService() {
             e.getCharSequence(Notification.EXTRA_TITLE), e.getCharSequence(Notification.EXTRA_TEXT),
             e.getCharSequence(Notification.EXTRA_BIG_TEXT), e.getCharSequence(Notification.EXTRA_SUB_TEXT),
         ).joinToString("\n") + (e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n", prefix = "\n") ?: "")
+        if (!Sources.allowed(ctx, sbn.packageName)) return
         val s = Detector.find(text, sbn.packageName) ?: return
+        Sources.seen(ctx, sbn.packageName)
         if (Suggestions.offer(s)) notifySuggestion(ctx, s)
     }
 
