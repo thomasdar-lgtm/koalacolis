@@ -215,7 +215,7 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
         var v by remember { mutableStateOf(app.myCp) }
         KDialog("Mon code postal", { showCp = false }, buttons = {
             Pill("Annuler") { showCp = false }
-            Pill("Enregistrer", primary = true, enabled = v.length == 5) { app.setMyCp(v); showCp = false; app.msg("Code postal enregistré : $v") }
+            Pill("Enregistrer", primary = true, enabled = v.length == 5) { app.saveMyCp(v); showCp = false; app.msg("Code postal enregistré : $v") }
         }) {
             Column {
                 Text("Utilisé pour les colis que tu reçois (Mondial Relay, Colis Privé). Jamais celui d'un acheteur.", color = Soft, fontSize = 13.sp)

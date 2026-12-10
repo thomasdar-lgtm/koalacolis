@@ -56,7 +56,7 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
      */
     fun lastPostcode(): String = prefs.getString("moncp", "") ?: ""
     var myCp by mutableStateOf(lastPostcode())
-    fun setMyCp(v: String) { myCp = v.trim(); prefs.edit().putString("moncp", myCp).apply() }
+    fun saveMyCp(v: String) { myCp = v.trim(); prefs.edit().putString("moncp", myCp).apply() }
 
     /** Code postal proposé : le tien pour un colis à recevoir ; jamais pour un envoi (celui de l'acheteur, à saisir). */
     fun cpFor(outgoing: Boolean, given: String = ""): String = if (outgoing) given else given.ifEmpty { lastPostcode() }
@@ -69,7 +69,7 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
         val cpOk = d.postcode.trim().let { it.length in 3..10 && it.count(Char::isLetterOrDigit) >= 3 }
         if (c.needsCp && !cpOk) { msg("${c.label} demande le code postal du destinataire"); return }
         // Premier colis à recevoir saisi : son code postal devient le tien (si tu ne l'as pas encore réglé)
-        if (c.needsCp && !d.outgoing && d.postcode.trim().length == 5 && myCp.isEmpty()) setMyCp(d.postcode)
+        if (c.needsCp && !d.outgoing && d.postcode.trim().length == 5 && myCp.isEmpty()) saveMyCp(d.postcode)
         val id = if (d.id == null) {
             if (Store.state.value.any { it.number == num && !it.archived }) { msg("Ce colis est déjà suivi"); return }
             val p = Parcel(number = num, carrier = c, name = d.name.trim(), outgoing = d.outgoing, postcode = d.postcode.trim())
