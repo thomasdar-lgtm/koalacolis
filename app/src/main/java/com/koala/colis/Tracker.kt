@@ -91,6 +91,10 @@ object Tracker {
 
     private fun asset(ctx: Context, name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
     fun hook(ctx: Context) = hookJs ?: asset(ctx, "hook.js").also { hookJs = it }
+    /** Formulaire officiel à remplir quand le lien direct n'affiche pas le suivi (Colis Privé depuis sa refonte). */
+    private val FORM = setOf(Carrier.COLISPRIVE)
+    fun fillScript(ctx: Context, n: String) = asset(ctx, "fill.js").replace("(NUM)", "(" + org.json.JSONObject.quote(n) + ")")
+
     fun grabScript(ctx: Context) = grabJs ?: asset(ctx, "grab.js").also { grabJs = it }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -154,6 +158,7 @@ object Tracker {
         var best: Extract.Result? = null
         var stable = 0
         var finishedAt = 0L
+        var filled = false
         try {
             while (System.currentTimeMillis() - start < timeoutMs) {
                 delay(1000)
@@ -171,6 +176,10 @@ object Tracker {
                     best = r
                     // Deux lectures identiques et plus rien qui arrive : c'est bon
                     if (stable >= 1 && now - cap.lastJsonAt > 1500) break
+                } else if (!filled && p.carrier in FORM && finishedAt > 0 && now - finishedAt > 2_000) {
+                    filled = true
+                    wv.evaluateJavascript(fillScript(ctx, p.number), null)
+                    finishedAt = now
                 } else if (finishedAt > 0 && now - finishedAt > 12_000) break // page chargée, toujours rien : inutile d'attendre
             }
             if (best == null) { grab(wv); best = Extract.run(cap.all(), cap.text, p.number, cap.tables) }
