@@ -89,6 +89,7 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var showArchived by remember { mutableStateOf(false) }
     var showSources by remember { mutableStateOf(false) }
+    var showCp by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     var detectOn by remember { mutableStateOf(Suggestions.enabled(ctx)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { detectOn = Suggestions.enabled(ctx) }
@@ -210,6 +211,20 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
     }
 
     if (showSources) SourcesDialog { showSources = false }
+    if (showCp) {
+        var v by remember { mutableStateOf(app.myCp) }
+        KDialog("Mon code postal", { showCp = false }, buttons = {
+            Pill("Annuler") { showCp = false }
+            Pill("Enregistrer", primary = true, enabled = v.length == 5) { app.setMyCp(v); showCp = false; app.msg("Code postal enregistré : $v") }
+        }) {
+            Column {
+                Text("Utilisé pour les colis que tu reçois (Mondial Relay, Colis Privé). Jamais celui d'un acheteur.", color = Soft, fontSize = 13.sp)
+                Spacer(Modifier.height(10.dp))
+                Field(v, { v = it.filter(Char::isDigit).take(5) }, "Code postal",
+                    keyboard = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+            }
+        }
+    }
 
     if (menu) ActionSheet(
         "Koalacolis ${BuildConfig.VERSION_NAME}",
@@ -217,6 +232,7 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
             SheetItem(G.Archive, if (showArchived) "Masquer les archives" else "Afficher les archives") { showArchived = !showArchived },
             SheetItem(G.Bell, if (detectOn) "Détection auto des colis : activée" else "Activer la détection auto des colis") { Suggestions.openSettings(ctx) },
             SheetItem(G.Info, "Applis surveillées (Gmail, Outlook…)") { showSources = true },
+            SheetItem(G.Pin, if (app.myCp.isEmpty()) "Mon code postal : à renseigner" else "Mon code postal : ${app.myCp}") { showCp = true },
             SheetItem(G.Backup, "Sauvegarder les colis (fichier ou Drive)") { saveTo.launch(Backup.fileName()) },
             SheetItem(G.Restore, "Restaurer une sauvegarde") { openFrom.launch(arrayOf("application/json", "application/octet-stream", "*/*")) },
             SheetItem(G.Refresh, "Vérifier les mises à jour") { checkUpdate() },

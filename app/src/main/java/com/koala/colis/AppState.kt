@@ -50,7 +50,13 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
     fun edit(p: Parcel) { screen = Screen.Edit(Draft(p.id, p.number, p.name, p.outgoing, p.carrier, p.postcode)) }
 
     private val prefs get() = ctx.getSharedPreferences("koalacolis", Context.MODE_PRIVATE)
-    fun lastPostcode(): String = prefs.getString("cp", "") ?: ""
+    /**
+     * TON code postal (colis à recevoir). Réglage dédié depuis 1.14.6 : l'ancien « dernier code saisi »
+     * pouvait être celui d'un acheteur (ex. 24600) et se retrouver sur tes propres colis.
+     */
+    fun lastPostcode(): String = prefs.getString("moncp", "") ?: ""
+    var myCp by mutableStateOf(lastPostcode())
+    fun setMyCp(v: String) { myCp = v.trim(); prefs.edit().putString("moncp", myCp).apply() }
 
     /** Code postal proposé : le tien pour un colis à recevoir ; jamais pour un envoi (celui de l'acheteur, à saisir). */
     fun cpFor(outgoing: Boolean, given: String = ""): String = if (outgoing) given else given.ifEmpty { lastPostcode() }
@@ -62,7 +68,8 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
         // Codes postaux étrangers acceptés : Belgique/Luxembourg 4 chiffres, Pays-Bas « 1234 AB », Portugal « 1234-567 »…
         val cpOk = d.postcode.trim().let { it.length in 3..10 && it.count(Char::isLetterOrDigit) >= 3 }
         if (c.needsCp && !cpOk) { msg("${c.label} demande le code postal du destinataire"); return }
-        if (c.needsCp && !d.outgoing && d.postcode.trim().length == 5) prefs.edit().putString("cp", d.postcode.trim()).apply()
+        // Premier colis à recevoir saisi : son code postal devient le tien (si tu ne l'as pas encore réglé)
+        if (c.needsCp && !d.outgoing && d.postcode.trim().length == 5 && myCp.isEmpty()) setMyCp(d.postcode)
         val id = if (d.id == null) {
             if (Store.state.value.any { it.number == num && !it.archived }) { msg("Ce colis est déjà suivi"); return }
             val p = Parcel(number = num, carrier = c, name = d.name.trim(), outgoing = d.outgoing, postcode = d.postcode.trim())

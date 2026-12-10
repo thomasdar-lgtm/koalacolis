@@ -98,7 +98,7 @@ object Tracker {
 
     /** Code postal à donner au transporteur : celui du colis, sinon le tien pour un colis à recevoir. */
     fun cpOf(ctx: Context, p: Parcel) = p.postcode.ifBlank {
-        if (p.outgoing) "" else ctx.getSharedPreferences("koalacolis", Context.MODE_PRIVATE).getString("cp", "") ?: ""
+        if (p.outgoing) "" else ctx.getSharedPreferences("koalacolis", Context.MODE_PRIVATE).getString("moncp", "") ?: ""
     }
 
     fun grabScript(ctx: Context) = grabJs ?: asset(ctx, "grab.js").also { grabJs = it }
