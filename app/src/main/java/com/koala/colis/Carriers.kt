@@ -26,7 +26,8 @@ enum class Carrier(
         pattern = "https://www.ups.com/track?loc=fr_FR&tracknum={n}&requester=ST/trackdetails", hosts = listOf("ups.com")),
     DHL("DHL", "DHL", Color(0xFFFFCC00), Color(0xFFD40511),
         pattern = "https://www.dhl.com/fr-fr/home/suivi.html?tracking-id={n}&submit=1", hosts = listOf("dhl.")),
-    COLISPRIVE("Colis Privé", "CP", Color(0xFFE5005A), Color.White,
+    // Depuis la refonte (déc. 2026), le suivi demande aussi le code postal du destinataire
+    COLISPRIVE("Colis Privé", "CP", Color(0xFFE5005A), Color.White, needsCp = true,
         pattern = "https://www.colisprive.com/moncolis/colis-iframe.aspx?lang=fr&numColis={n}", hosts = listOf("colisprive")),
     OTHER("Autre (suivi universel)", "?", Color(0xFF253661), Color.White,
         pattern = "https://parcelsapp.com/fr/tracking/{n}", hosts = listOf("parcelsapp")),

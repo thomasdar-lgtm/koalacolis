@@ -93,7 +93,13 @@ object Tracker {
     fun hook(ctx: Context) = hookJs ?: asset(ctx, "hook.js").also { hookJs = it }
     /** Formulaire officiel à remplir quand le lien direct n'affiche pas le suivi (Colis Privé depuis sa refonte). */
     private val FORM = setOf(Carrier.COLISPRIVE)
-    fun fillScript(ctx: Context, n: String) = asset(ctx, "fill.js").replace("(NUM)", "(" + org.json.JSONObject.quote(n) + ")")
+    fun fillScript(ctx: Context, n: String, cp: String) =
+        asset(ctx, "fill.js").replace("(NUM, CP)", "(" + org.json.JSONObject.quote(n) + ", " + org.json.JSONObject.quote(cp) + ")")
+
+    /** Code postal à donner au transporteur : celui du colis, sinon le tien pour un colis à recevoir. */
+    fun cpOf(ctx: Context, p: Parcel) = p.postcode.ifBlank {
+        if (p.outgoing) "" else ctx.getSharedPreferences("koalacolis", Context.MODE_PRIVATE).getString("cp", "") ?: ""
+    }
 
     fun grabScript(ctx: Context) = grabJs ?: asset(ctx, "grab.js").also { grabJs = it }
 
@@ -178,7 +184,7 @@ object Tracker {
                     if (stable >= 1 && now - cap.lastJsonAt > 1500) break
                 } else if (!filled && p.carrier in FORM && finishedAt > 0 && now - finishedAt > 2_000) {
                     filled = true
-                    wv.evaluateJavascript(fillScript(ctx, p.number), null)
+                    wv.evaluateJavascript(fillScript(ctx, p.number, cpOf(ctx, p)), null)
                     finishedAt = now
                 } else if (finishedAt > 0 && now - finishedAt > 12_000) break // page chargée, toujours rien : inutile d'attendre
             }

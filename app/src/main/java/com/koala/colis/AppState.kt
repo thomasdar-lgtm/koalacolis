@@ -61,7 +61,7 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
         val c = d.chosen
         // Codes postaux étrangers acceptés : Belgique/Luxembourg 4 chiffres, Pays-Bas « 1234 AB », Portugal « 1234-567 »…
         val cpOk = d.postcode.trim().let { it.length in 3..10 && it.count(Char::isLetterOrDigit) >= 3 }
-        if (c.needsCp && !cpOk) { msg("Mondial Relay demande le code postal du destinataire"); return }
+        if (c.needsCp && !cpOk) { msg("${c.label} demande le code postal du destinataire"); return }
         if (c.needsCp && !d.outgoing && d.postcode.trim().length == 5) prefs.edit().putString("cp", d.postcode.trim()).apply()
         val id = if (d.id == null) {
             if (Store.state.value.any { it.number == num && !it.archived }) { msg("Ce colis est déjà suivi"); return }
