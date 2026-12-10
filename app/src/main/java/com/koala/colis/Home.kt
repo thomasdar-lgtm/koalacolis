@@ -27,6 +27,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -181,10 +184,10 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (header != null) item(key = "entete") { header(0.dp) }
-                    items(running, key = { it.id }) { ParcelCard(it, it.id in app.busy) { app.open(it.id) } }
+                    items(running, key = { it.id }) { SwipeArchive(it, app) { ParcelCard(it, it.id in app.busy) { app.open(it.id) } } }
                     if (delivered.isNotEmpty()) {
-                        item { Section("Livrés") }
-                        items(delivered, key = { it.id }) { ParcelCard(it, it.id in app.busy, dim = true) { app.open(it.id) } }
+                        item { Section("Livrés", "Tout archiver") { app.quickArchive(delivered.map { it.id }) } }
+                        items(delivered, key = { it.id }) { SwipeArchive(it, app) { ParcelCard(it, it.id in app.busy, dim = true) { app.open(it.id) } } }
                     }
                     if (archived.isNotEmpty()) {
                         if (showArch) {
@@ -199,6 +202,7 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
                 }
             }
         }
+        UndoBar(app, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp))
         Row(
             Modifier.align(Alignment.BottomEnd).padding(20.dp).height(56.dp).clip(RoundedCornerShape(28.dp)).background(Yellow)
                 .clickable { app.newParcel() }.padding(horizontal = 22.dp),
@@ -246,8 +250,58 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
 }
 
 @Composable
-private fun Section(t: String) {
-    Text(t.uppercase(), Modifier.padding(top = 12.dp, start = 4.dp), color = Muted, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.2.sp)
+private fun Section(t: String, action: String? = null, onAction: () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(t.uppercase(), Modifier.weight(1f), color = Muted, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.2.sp)
+        if (action != null) Row(
+            Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onAction).padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Glyph(G.Archive, Yellow, 15.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(action, color = Yellow, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+    }
+}
+
+/** Glisser une carte vers la gauche ou la droite : le colis part dans les archives (« Annuler » possible). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeArchive(p: Parcel, app: AppState, content: @Composable () -> Unit) {
+    val state = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
+        if (v != SwipeToDismissBoxValue.Settled) app.quickArchive(listOf(p.id))
+        false // la carte disparaît d'elle-même de la liste ; « Annuler » la fait revenir intacte
+    })
+    SwipeToDismissBox(
+        state = state,
+        backgroundContent = {
+            Row(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(Yellow.copy(alpha = 0.18f)).padding(horizontal = 22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Glyph(G.Archive, Yellow, 22.dp)
+                Spacer(Modifier.weight(1f))
+                Text("Archiver", color = Yellow, fontWeight = FontWeight.Black)
+                Spacer(Modifier.weight(1f))
+                Glyph(G.Archive, Yellow, 22.dp)
+            }
+        },
+    ) { content() }
+}
+
+@Composable
+fun UndoBar(app: AppState, modifier: Modifier = Modifier) {
+    val ids = app.undo
+    if (ids.isEmpty()) return
+    LaunchedEffect(ids) { kotlinx.coroutines.delay(5000); if (app.undo == ids) app.undo = emptyList() }
+    Row(
+        modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardHi).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(if (ids.size > 1) "${ids.size} colis archivés" else "Colis archivé", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+        Text("ANNULER", Modifier.clip(RoundedCornerShape(10.dp)).clickable { app.undoArchive() }.padding(horizontal = 12.dp, vertical = 10.dp),
+            color = Yellow, fontWeight = FontWeight.Black, fontSize = 14.sp)
+    }
 }
 
 @Composable

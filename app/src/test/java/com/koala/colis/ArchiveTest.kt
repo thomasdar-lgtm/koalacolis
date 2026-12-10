@@ -25,4 +25,19 @@ class ArchiveTest {
         assertEquals(false, Store.get("encours")!!.archived)
         assertEquals(0, Sync.autoArchive(now))
     }
+
+    @Test
+    fun archivageRapideEtAnnuler() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        Store.init(ctx)
+        Store.setAll(listOf(
+            Parcel(id = "l1", number = "6A00000000011", carrier = Carrier.LAPOSTE, name = "", outgoing = false, status = St.DELIVERED),
+            Parcel(id = "l2", number = "6A00000000012", carrier = Carrier.LAPOSTE, name = "", outgoing = false, status = St.DELIVERED),
+        ))
+        val app = AppState(ctx, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
+        app.quickArchive(listOf("l1", "l2"))
+        assertEquals(2, Store.state.value.count { it.archived })
+        app.undoArchive()
+        assertEquals(0, Store.state.value.count { it.archived })
+    }
 }

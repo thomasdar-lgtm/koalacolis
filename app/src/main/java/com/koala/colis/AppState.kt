@@ -116,6 +116,22 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /** Derniers colis archivés depuis la liste, pour « Annuler ». */
+    var undo by mutableStateOf<List<String>>(emptyList())
+
+    fun quickArchive(ids: List<String>) {
+        if (ids.isEmpty()) return
+        val set = ids.toSet()
+        Store.setAll(Store.state.value.map { if (it.id in set) it.copy(archived = true) else it })
+        undo = ids
+    }
+
+    fun undoArchive() {
+        val set = undo.toSet()
+        Store.setAll(Store.state.value.map { if (it.id in set) it.copy(archived = false) else it })
+        undo = emptyList()
+    }
+
     fun archive(p: Parcel, on: Boolean) {
         Store.update(p.id) { it.copy(archived = on) }
         msg(if (on) "Colis archivé" else "Colis remis dans la liste")
