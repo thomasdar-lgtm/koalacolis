@@ -46,7 +46,8 @@ enum class Carrier(
                 Regex("^1Z[0-9A-Z]{16}$").matches(n) -> listOf(UPS)
                 // Format international (LA123456789FR…) : La Poste suit aussi les envois Chronopost
                 Regex("^[A-Z]{2}\\d{9}[A-Z]{2}$").matches(n) ->
-                    if (n.startsWith("X") || n.startsWith("EE")) listOf(CHRONOPOST, LAPOSTE) else listOf(LAPOSTE, CHRONOPOST)
+                    // La Poste finit par FR ; Chronopost finit par d'autres lettres (XW…TS, ZU…JF : bordereaux Vinted réels)
+                    if (n.startsWith("X") || n.startsWith("EE") || !n.endsWith("FR")) listOf(CHRONOPOST, LAPOSTE) else listOf(LAPOSTE, CHRONOPOST)
                 // Colissimo / lettre suivie : 6A12345678901, 8R…, 1K…
                 Regex("^\\d[A-Z]\\d{11}$").matches(n) -> listOf(LAPOSTE)
                 Regex("^(JJD|JVGL|GM|LX|RX)[0-9A-Z]{8,}$").matches(n) -> listOf(DHL, OTHER)
