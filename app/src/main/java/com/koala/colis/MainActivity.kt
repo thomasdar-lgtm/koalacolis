@@ -41,7 +41,9 @@ class MainActivity : ComponentActivity() {
         Notif.channel(this)
         runCatching { Sync.schedule(applicationContext) }
         setContent { KoalacolisTheme { App(app) } }
-        if (savedInstanceState == null) app.handleIntent(intent)
+        // Ouverture par une notification ou un partage : traité même si Android recrée l'écran,
+        // puis marqué comme lu pour ne pas le rejouer à la rotation
+        if (savedInstanceState == null || !intent.getBooleanExtra(DONE, false)) { app.handleIntent(intent); intent.putExtra(DONE, true) }
     }
 
     override fun onResume() {
@@ -49,10 +51,14 @@ class MainActivity : ComponentActivity() {
         app.upd.pending?.let { app.upd.pending = null; Updater.installSafe(this, it) }
     }
 
-    override fun onNewIntent(intent: Intent) {
+    public override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         app.handleIntent(intent)
+        intent.putExtra(DONE, true)
     }
+
+    companion object { private const val DONE = "koalacolis.traite" }
 }
 
 @Composable

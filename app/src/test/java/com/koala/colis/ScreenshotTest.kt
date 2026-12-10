@@ -113,5 +113,25 @@ class ScreenshotTest {
     }
 
     @Test
+    fun notificationColisRepere() {
+        val l = seed()
+        Suggestions.init(ApplicationProvider.getApplicationContext())
+        Suggestions.offer(Suggestion("6A77777777777", null, "", false, "com.google.android.gm", "Colissimo 6A77777777777"))
+        val sc = ActivityScenario.launch(MainActivity::class.java)
+        sc.onActivity { a ->
+            // On était sur la fiche d'un autre colis
+            a.app.screen = Screen.Detail(l[0].id)
+            val tap = android.content.Intent(a, MainActivity::class.java).putExtra(NotifWatcher.EXTRA_SUGGEST, "6A77777777777")
+            a.onNewIntent(tap)
+            org.junit.Assert.assertEquals("6A77777777777", (a.app.screen as Screen.Edit).draft.number)
+            // Colis déjà ajouté entre-temps : sa fiche s'ouvre
+            a.app.screen = Screen.Detail(l[0].id)
+            a.onNewIntent(android.content.Intent(a, MainActivity::class.java).putExtra(NotifWatcher.EXTRA_SUGGEST, l[1].number))
+            org.junit.Assert.assertEquals(Screen.Detail(l[1].id), a.app.screen)
+        }
+        sc.close()
+    }
+
+    @Test
     fun ajout() { seed(); shoot("5-ajout") { it.app.screen = Screen.Edit(Draft(number = "12345678", postcode = "40465")) } }
 }

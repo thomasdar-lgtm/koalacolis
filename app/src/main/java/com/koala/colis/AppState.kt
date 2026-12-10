@@ -125,7 +125,11 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
         intent ?: return
         intent.getStringExtra(Notif.EXTRA)?.let { id -> if (Store.get(id) != null) { screen = Screen.Detail(id); return } }
         intent.getStringExtra(NotifWatcher.EXTRA_SUGGEST)?.let { n ->
+            // Toujours le colis de la notification : proposé, déjà suivi (ajouté entre-temps), ou formulaire prérempli
             Suggestions.state.value.firstOrNull { it.number == n }?.let { addSuggestion(it); return }
+            Store.state.value.firstOrNull { it.number == n }?.let { screen = Screen.Detail(it.id); return }
+            screen = Screen.Edit(Draft(number = n, outgoing = false, postcode = cpFor(false)))
+            return
         }
         val data = intent.data
         if (intent.action == Intent.ACTION_VIEW && data?.scheme == "koalacolis") {
