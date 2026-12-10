@@ -146,11 +146,13 @@ class NotifWatcher : NotificationListenerService() {
             Intent(ctx, MainActivity::class.java).putExtra(EXTRA_SUGGEST, s.number).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val c = s.carrier ?: Carrier.detect(s.number).first()
+        // Numéro au format partagé (ex. ZU…FR : Chronopost ou La Poste) et transporteur non cité : on ne devine pas
+        val possible = Carrier.detect(s.number).filter { it != Carrier.OTHER }
+        val who = s.carrier?.label ?: possible.singleOrNull()?.label ?: possible.joinToString(" ou ") { it.label }.ifEmpty { "Transporteur à confirmer" }
         val n = NotificationCompat.Builder(ctx, Notif.CHANNEL)
             .setSmallIcon(R.drawable.ic_notif)
             .setContentTitle("Colis repéré : ${s.number}")
-            .setContentText("${c.label} · vu dans ${Suggestions.appName(ctx, s.source)} — touche pour l'ajouter")
+            .setContentText("$who · vu dans ${Suggestions.appName(ctx, s.source)} — touche pour l'ajouter")
             .setContentIntent(open).setAutoCancel(true).build()
         runCatching { NotificationManagerCompat.from(ctx).notify(s.number.hashCode(), n) }
     }
