@@ -196,6 +196,17 @@ class ExtractTest {
     }
 
     @Test
+    fun amazonListeDesCommandes() {
+        // Page réelle (11/12) : le n° FR3298814030 n'est pas un n° de commande, Amazon affiche toute la liste
+        val t = "Vos commandes\nTrois derniers mois\nArrive aujourd'hui dans la tranche horaire suivante : 17:30 - 19:30\n" +
+            "Livraison prévue 15 décembre - 16 décembre\nArrive le dimanche\nDIGITUS Câble LAN Cat 6A\nLivré : 22 novembre\nLivré : 5 novembre"
+        val r = Extract.run(emptyList(), t, "FR3298814030", strict = true)
+        assertEquals(St.UNKNOWN, r.status); assertEquals(0, r.events.size); assertEquals(0L, r.eta)
+        assertEquals(Carrier.AMAZON, Carrier.detect("FR3298814030").first())
+        assertTrue(Carrier.AMAZON.url("FR3298814030").startsWith("https://track.amazon.fr/tracking/FR3298814030"))
+    }
+
+    @Test
     fun libelles() {
         assertEquals(St.TRANSIT, Extract.statusOf("Votre colis sera livré demain"))
         assertEquals(St.ISSUE, Extract.statusOf("Votre colis n'a pas pu être livré"))

@@ -17,7 +17,14 @@ object Extract {
 
     private val paris: TimeZone = TimeZone.getTimeZone("Europe/Paris")
 
-    fun run(jsons: List<String>, text: String, number: String, tables: String = ""): Result {
+    /**
+     * strict : la page doit citer le numéro pour qu'on lise son texte. Pour Amazon, une page « Vos commandes »
+     * liste TOUTES les commandes : sans ce garde-fou, on y prenait le statut et la date d'un autre article.
+     */
+    fun run(jsons: List<String>, text: String, number: String, tables: String = "", strict: Boolean = false): Result {
+        if (strict && !Carrier.clean(text + tables).contains(Carrier.clean(number)) && jsons.none { Carrier.clean(it).contains(Carrier.clean(number)) }) {
+            return Result(St.UNKNOWN, emptyList(), when { loginPage(text) -> "connexion"; blocked(text) -> "bloque"; else -> "aucune" })
+        }
         val r = core(jsons, text, number, tables)
         return if (r.status == St.DELIVERED) r else r.copy(eta = eta(jsons, text, number) ?: 0)
     }

@@ -84,7 +84,7 @@ fun WebScreen(app: AppState, id: String) {
 
 private suspend fun read(w: WebView, cap: Capture, p: Parcel, silent: Boolean, app: AppState) {
     Tracker.grab(w)
-    val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number, cap.tables) }
+    val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number, cap.tables, strict = p.carrier == Carrier.AMAZON) }
     Tracker.diag[p.id] = cap.diag(p.url, r)
     Diags.record(w.context, p, Tracker.diag[p.id]!!, r)
     if (r.events.isEmpty() && r.status == St.UNKNOWN) {

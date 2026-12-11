@@ -41,7 +41,8 @@ object Sync {
         if (res.events.isEmpty() && res.status == St.UNKNOWN) {
             Store.update(id) {
                 // Sans historique, un ancien statut deviné n'a plus de raison d'être affiché
-                val q = if (it.events.isEmpty()) it.copy(status = St.UNKNOWN) else it
+                // Amazon : d'anciennes étapes ont pu être prises sur une autre commande (avant 1.16.1) : on repart de zéro
+                val q = if (it.events.isEmpty() || it.carrier == Carrier.AMAZON) it.copy(status = St.UNKNOWN, events = emptyList(), eta = 0) else it
                 q.copy(lastCheck = now, lastError = when (res.source) {
                     "introuvable" -> notFoundMsg(it)
                     "bloque" -> "${it.carrier.label} bloque la lecture automatique (protection anti-robots). Touche « Page web » pour voir le suivi."

@@ -174,7 +174,7 @@ object Tracker {
                 if (cap.finished && finishedAt == 0L) finishedAt = now
                 if (!cap.finished && el < 12_000) continue
                 grab(wv)
-                val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number, cap.tables) }
+                val r = withContext(Dispatchers.Default) { Extract.run(cap.all(), cap.text, p.number, cap.tables, strict = p.carrier == Carrier.AMAZON) }
                 if (r.source == "introuvable" && el > 6_000) { best = r; break }
                 if (r.source == "bloque" && el > 8_000) { best = r; break }
                 if (r.events.isNotEmpty() || r.status != St.UNKNOWN) {
@@ -188,7 +188,7 @@ object Tracker {
                     finishedAt = now
                 } else if (finishedAt > 0 && now - finishedAt > 12_000) break // page chargée, toujours rien : inutile d'attendre
             }
-            if (best == null) { grab(wv); best = Extract.run(cap.all(), cap.text, p.number, cap.tables) }
+            if (best == null) { grab(wv); best = Extract.run(cap.all(), cap.text, p.number, cap.tables, strict = p.carrier == Carrier.AMAZON) }
             val r = best!!
             diag[p.id] = cap.diag(p.url, r) + "\nDurée de lecture : ${(System.currentTimeMillis() - start) / 100 / 10.0} s"
             Diags.record(ctx, p, diag[p.id]!!, if (cap.error != null && r.events.isEmpty()) null else r)

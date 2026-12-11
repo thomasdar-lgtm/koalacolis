@@ -36,7 +36,11 @@ enum class Carrier(
         pattern = "https://parcelsapp.com/fr/tracking/{n}", hosts = listOf("parcelsapp")),
     ;
 
-    fun url(n: String, cp: String = "") = pattern.replace("{n}", Uri.encode(if (this == AMAZON) amazonId(n) else n)).replace("{cp}", Uri.encode(cp))
+    fun url(n: String, cp: String = "") = when {
+        // Numéro de suivi Amazon (FR…, TBA…) : page publique de suivi ; n° de commande (17 chiffres) : page de la commande
+        this == AMAZON && !(n.length == 17 && n.all { it.isDigit() }) -> "https://track.amazon.fr/tracking/" + Uri.encode(n)
+        else -> pattern.replace("{n}", Uri.encode(if (this == AMAZON) amazonId(n) else n)).replace("{cp}", Uri.encode(cp))
+    }
 
     companion object {
         fun clean(n: String) = n.uppercase().filter { it.isLetterOrDigit() }
@@ -48,6 +52,8 @@ enum class Carrier(
             return when {
                 n.isEmpty() -> emptyList()
                 Regex("^1Z[0-9A-Z]{16}$").matches(n) -> listOf(UPS)
+                Regex("^TB[ACM]\\d{9,13}$").matches(n) -> listOf(AMAZON)
+                Regex("^FR\\d{10}$").matches(n) -> listOf(AMAZON, OTHER)
                 // Format international (LA123456789FR…) : La Poste suit aussi les envois Chronopost
                 Regex("^[A-Z]{2}\\d{9}[A-Z]{2}$").matches(n) ->
                     // La Poste finit par FR ; Chronopost finit par d'autres lettres (XW…TS, ZU…JF : bordereaux Vinted réels)
