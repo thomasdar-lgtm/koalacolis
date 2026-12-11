@@ -60,6 +60,17 @@ class CarrierTest {
     }
 
     @Test
+    fun amazon() {
+        val g = ShareParser.parse("Amazon.fr : votre commande n° 402-1234567-7654321 a été expédiée")!!
+        assertEquals("40212345677654321", g.number); assertEquals(Carrier.AMAZON, g.carrier)
+        assertTrue(Carrier.AMAZON.url(g.number).endsWith("orderID=402-1234567-7654321"))
+        val s = Detector.find("Votre commande Amazon 402-1234567-7654321 arrive demain", "com.google.android.gm")!!
+        assertEquals(Carrier.AMAZON, s.carrier)
+        // Sans « Amazon » dans le texte, ce format n'est pas pris
+        assertEquals(null, ShareParser.parse("Référence 402-1234567-7654321"))
+    }
+
+    @Test
     fun partage() {
         val a = ShareParser.parse("Suivez votre colis : https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition=12345678&codePostal=40465")!!
         assertEquals("12345678", a.number); assertEquals(Carrier.MONDIAL, a.carrier); assertEquals("40465", a.postcode)

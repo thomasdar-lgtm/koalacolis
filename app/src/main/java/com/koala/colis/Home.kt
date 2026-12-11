@@ -236,6 +236,7 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
             SheetItem(G.Archive, if (showArchived) "Masquer les archives" else "Afficher les archives") { showArchived = !showArchived },
             SheetItem(G.Bell, if (detectOn) "Détection auto des colis : activée" else "Activer la détection auto des colis") { Suggestions.openSettings(ctx) },
             SheetItem(G.Info, "Applis surveillées (Gmail, Outlook…)") { showSources = true },
+            SheetItem(G.Link, "Connecter Amazon (suivi des commandes)") { app.screen = Screen.AmazonLogin },
             SheetItem(G.Pin, if (app.myCp.isEmpty()) "Mon code postal : à renseigner" else "Mon code postal : ${app.myCp}") { showCp = true },
             SheetItem(G.Backup, "Sauvegarder les colis (fichier ou Drive)") { saveTo.launch(Backup.fileName()) },
             SheetItem(G.Restore, "Restaurer une sauvegarde") { openFrom.launch(arrayOf("application/json", "application/octet-stream", "*/*")) },

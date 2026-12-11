@@ -14,6 +14,7 @@ sealed class Screen {
     data class Detail(val id: String) : Screen()
     data class Edit(val draft: Draft) : Screen()
     data class Web(val id: String) : Screen()
+    data object AmazonLogin : Screen()
 }
 
 /** Formulaire d'ajout ou de modification. */

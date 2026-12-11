@@ -68,6 +68,7 @@ object Extract {
         if (fromTable.isNotEmpty()) return Result(statusOfEvents(fromTable), fromTable, "tableau")
         val fromText = textEvents(text)
         if (fromText.isNotEmpty()) return Result(statusOfEvents(fromText), fromText, "texte")
+        if (loginPage(text)) return Result(St.UNKNOWN, emptyList(), "connexion")
         if (blocked(text)) return Result(St.UNKNOWN, emptyList(), "bloque")
         if (notFound(jsons, text)) return Result(St.UNKNOWN, emptyList(), "introuvable")
         val st = statusFromText(text, number)
@@ -79,7 +80,13 @@ object Extract {
             "ne sommes pas en mesure de fournir les informations de suivi|no (shipment|package|parcel|information) found|not found|could not (be )?(found|located)"
     )
 
-    private val blockedRe = Regex("verification de securite en cours|performances et securite par cloudflare|checking (if the site connection is secure|your browser)|just a moment|verify you are human|verifiez que vous etes humain")
+    private val blockedRe = Regex("verification de securite en cours|performances et securite par cloudflare|checking (if the site connection is secure|your browser)|just a moment|verify you are human|verifiez que vous etes humain|saisissez les caracteres que vous voyez|type the characters you see")
+
+    private val loginRe = Regex("^(identifiez-vous|s identifier|connexion|sign in)$|adresse e-mail ou numero de (telephone )?portable|e-mail ou numero de telephone mobile|saisissez votre mot de passe")
+
+    /** Page de connexion à la place du suivi (Amazon déconnecté) */
+    fun loginPage(text: String): Boolean = lines(text).take(40).count { it.length <= 80 && loginRe.containsMatchIn(norm(it).trim()) } >= 1 &&
+        !lines(text).any { norm(it).contains("details de la commande") }
 
     /** Page anti-robots (Cloudflare…) à la place du suivi : on ne la contourne pas. */
     fun blocked(text: String): Boolean = lines(text).take(30).any { it.length <= 200 && blockedRe.containsMatchIn(norm(it)) }
@@ -423,7 +430,8 @@ object Extract {
         // Sans le numéro sur la page, le texte n'est que menus et publicités : on ne devine rien
         if (at < 0) return null
         // Juste sous le numéro seulement : plus bas, ce sont des menus (« Hub de fret », « Colis bloqué en transit »…)
-        val zone = ls.drop(at).take(8)
+        // Amazon : le statut (« Livré le… », « Arrivée prévue… ») est plus bas que le numéro de commande
+        val zone = ls.drop(at).take(if (number.length == 17 && number.all { it.isDigit() }) 60 else 8)
         return zone.filter { it.length in 4..120 && !it.contains('?') }.firstNotNullOfOrNull { statusOf(it) }
     }
 }

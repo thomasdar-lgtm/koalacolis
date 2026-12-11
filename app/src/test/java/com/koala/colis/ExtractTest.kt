@@ -187,6 +187,15 @@ class ExtractTest {
     }
 
     @Test
+    fun amazonCommande() {
+        val t = "Détails de la commande\nCommandé le 8 décembre 2026\nCommande n° 402-1234567-7654321\nAdresse de livraison\nThomas\n" +
+            "Mode de paiement\nVisa\nRécapitulatif de la commande\nArticles : 24,99 €\nLivré le 10 décembre\nVotre colis a été remis au destinataire\nSuivre le colis"
+        assertEquals(St.DELIVERED, Extract.run(emptyList(), t, "40212345677654321").status)
+        val login = "Amazon.fr\nS'identifier\nAdresse e-mail ou numéro de téléphone portable\nContinuer"
+        assertEquals("connexion", Extract.run(emptyList(), login, "40212345677654321").source)
+    }
+
+    @Test
     fun libelles() {
         assertEquals(St.TRANSIT, Extract.statusOf("Votre colis sera livré demain"))
         assertEquals(St.ISSUE, Extract.statusOf("Votre colis n'a pas pu être livré"))

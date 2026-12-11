@@ -100,3 +100,44 @@ private suspend fun read(w: WebView, cap: Capture, p: Parcel, silent: Boolean, a
     Store.update(p.id) { it.copy(status = r.status, events = events, lastCheck = System.currentTimeMillis(), lastError = null, eta = r.eta) }
     if (changed || !silent) app.msg("Statut lu : ${r.status.label}" + if (r.events.isNotEmpty()) " (${r.events.size} étapes)" else "")
 }
+
+/** Connexion à Amazon dans l'appli (une fois) : la session sert ensuite au suivi des commandes. */
+@android.annotation.SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun AmazonLoginScreen(app: AppState) {
+    val ctx = LocalContext.current
+    var loading by remember { mutableStateOf(true) }
+    val wv = remember {
+        WebView(ctx).also { w ->
+            w.settings.javaScriptEnabled = true
+            w.settings.domStorageEnabled = true
+            w.settings.userAgentString = w.settings.userAgentString.replace("; wv", "")
+            android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
+            w.webViewClient = object : android.webkit.WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String?) { loading = false }
+            }
+            w.loadUrl("https://www.amazon.fr/gp/css/order-history")
+        }
+    }
+    DisposableEffect(Unit) { onDispose { android.webkit.CookieManager.getInstance().flush(); wv.stopLoading(); wv.destroy() } }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBtn(G.Back) { app.screen = Screen.Home }
+            Column(Modifier.weight(1f)) {
+                Text("Connexion Amazon", fontWeight = FontWeight.Black, fontSize = 16.sp)
+                Text("Connecte-toi, puis touche Terminé quand tu vois tes commandes", color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Pill("Terminé", primary = true) {
+                android.webkit.CookieManager.getInstance().flush()
+                app.screen = Screen.Home
+                app.refreshAll()
+            }
+            Spacer(Modifier.width(8.dp))
+        }
+        Box(Modifier.fillMaxWidth().height(3.dp)) {
+            if (loading) LinearProgressIndicator(Modifier.fillMaxSize(), color = Yellow, trackColor = Color.Transparent)
+        }
+        AndroidView({ wv }, Modifier.fillMaxSize())
+    }
+}

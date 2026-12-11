@@ -25,6 +25,7 @@ object Logos {
         Carrier.UPS to "ups.com",
         Carrier.DHL to "dhl.com",
         Carrier.COLISPRIVE to "colisprive.com",
+        Carrier.AMAZON to "amazon.fr",
     )
     /** Page Wikipédia (anglaise) dont Wikidata fournit le logo officiel en grand. */
     private val wiki = mapOf(Carrier.UPS to "United_Parcel_Service")

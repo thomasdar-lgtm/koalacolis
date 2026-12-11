@@ -45,6 +45,7 @@ object Sync {
                 q.copy(lastCheck = now, lastError = when (res.source) {
                     "introuvable" -> notFoundMsg(it)
                     "bloque" -> "${it.carrier.label} bloque la lecture automatique (protection anti-robots). Touche « Page web » pour voir le suivi."
+                    "connexion" -> "Amazon te demande de te connecter : menu ⋮ → « Connecter Amazon »."
                     else -> "Suivi introuvable sur la page officielle"
                 })
             }

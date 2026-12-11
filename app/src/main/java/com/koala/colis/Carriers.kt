@@ -29,11 +29,14 @@ enum class Carrier(
     // Depuis la refonte (déc. 2026), le suivi demande aussi le code postal du destinataire
     COLISPRIVE("Colis Privé", "CP", Color(0xFFE5005A), Color.White, needsCp = true,
         pattern = "https://www.colisprive.com/moncolis/colis-iframe.aspx?lang=fr&numColis={n}", hosts = listOf("colisprive")),
+    // Commande Amazon (402-1234567-1234567) : suivi dans le compte Amazon, après connexion dans l'appli
+    AMAZON("Amazon", "AMZ", Color(0xFF232F3E), Color(0xFFFF9900),
+        pattern = "https://www.amazon.fr/gp/your-account/order-details?orderID={n}", hosts = listOf("amazon.")),
     OTHER("Autre (suivi universel)", "?", Color(0xFF253661), Color.White,
         pattern = "https://parcelsapp.com/fr/tracking/{n}", hosts = listOf("parcelsapp")),
     ;
 
-    fun url(n: String, cp: String = "") = pattern.replace("{n}", Uri.encode(n)).replace("{cp}", Uri.encode(cp))
+    fun url(n: String, cp: String = "") = pattern.replace("{n}", Uri.encode(if (this == AMAZON) amazonId(n) else n)).replace("{cp}", Uri.encode(cp))
 
     companion object {
         fun clean(n: String) = n.uppercase().filter { it.isLetterOrDigit() }
@@ -58,9 +61,13 @@ enum class Carrier(
                 digits && n.length == 12 -> listOf(MONDIAL, OTHER)
                 digits && n.length == 14 -> listOf(DPD, CHRONOPOST, OTHER)
                 digits && n.length == 16 -> listOf(COLISPRIVE, OTHER)
+                digits && n.length == 17 -> listOf(AMAZON, OTHER)
                 else -> listOf(OTHER)
             }
         }
+
+        /** 40212345671234567 → 402-1234567-1234567 */
+        fun amazonId(n: String): String { val d = clean(n); return if (d.length == 17) "${d.substring(0, 3)}-${d.substring(3, 10)}-${d.substring(10)}" else n }
 
         fun fromHost(host: String): Carrier? = entries.firstOrNull { c -> c.hosts.any { host.contains(it) } }
     }
@@ -83,7 +90,11 @@ object ShareParser {
             val num = fromQuery ?: u.pathSegments.lastOrNull { looksLikeNumber(it) }
             if (num != null) return Guess(Carrier.clean(num), c, cp)
         }
-        // 2. Numéro dans le texte, sans les liens
+        // 2. Commande Amazon (402-1234567-1234567) : le seul « numéro » donné par Amazon pour ses propres livraisons
+        Regex("(?<![\\d-])(\\d{3})-(\\d{7})-(\\d{7})(?![\\d-])").find(text)?.let { m ->
+            if (Extract.norm(text).contains("amazon")) return Guess(m.groupValues.drop(1).joinToString(""), Carrier.AMAZON, "")
+        }
+        // 3. Numéro dans le texte, sans les liens
         val plain = urlRe.replace(text, " ")
         // Le mot juste avant le numéro dit ce que c'est : « suivi » oui, « transaction » / « commande » non
         val cands = tokenRe.findAll(plain).filter { looksLikeNumber(it.value) }.mapNotNull { m ->
@@ -107,7 +118,7 @@ object ShareParser {
 
     private val names = listOf(
         Carrier.MONDIAL to Regex("mondial ?relay"), Carrier.CHRONOPOST to Regex("chronopost|shop2shop"),
-        Carrier.LAPOSTE to Regex("colissimo|la poste"), Carrier.COLISPRIVE to Regex("colis prive"),
+        Carrier.LAPOSTE to Regex("colissimo|la poste"), Carrier.COLISPRIVE to Regex("colis prive"), Carrier.AMAZON to Regex("amazon"),
         Carrier.DPD to Regex("(?<![a-z])dpd(?![a-z])"), Carrier.GLS to Regex("(?<![a-z])gls(?![a-z])"),
         Carrier.UPS to Regex("(?<![a-z])ups(?![a-z])"), Carrier.DHL to Regex("(?<![a-z])dhl(?![a-z])"),
     )

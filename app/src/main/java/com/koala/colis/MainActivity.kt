@@ -94,7 +94,7 @@ fun App(app: AppState) {
                     if (targetState != Screen.Home) (slideInHorizontally { it / 4 } + fadeIn()) togetherWith fadeOut()
                     else fadeIn() togetherWith (slideOutHorizontally { it / 4 } + fadeOut())
                 },
-                contentKey = { s -> when (s) { is Screen.Detail -> "d" + s.id; is Screen.Edit -> "e" + s.draft.id; is Screen.Web -> "w" + s.id; Screen.Home -> "h" } },
+                contentKey = { s -> when (s) { is Screen.Detail -> "d" + s.id; is Screen.Edit -> "e" + s.draft.id; is Screen.Web -> "w" + s.id; Screen.Home -> "h"; Screen.AmazonLogin -> "a" } },
                 label = "screen",
             ) { s ->
                 when (s) {
@@ -102,6 +102,7 @@ fun App(app: AppState) {
                     is Screen.Detail -> DetailScreen(app, s.id)
                     is Screen.Edit -> EditScreen(app, s.draft)
                     is Screen.Web -> WebScreen(app, s.id)
+                    Screen.AmazonLogin -> AmazonLoginScreen(app)
                 }
             }
         }
