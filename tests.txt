@@ -1,0 +1,58 @@
+<testsuite name="com.koala.colis.ArchiveTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:09:23.114Z" hostname="runnervm5g69j" time="4.892">
+<testcase name="archivageRapideEtAnnuler"
+<testcase name="livresDePlusDe7Jours"
+<testsuite name="com.koala.colis.BackupTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:09:28.010Z" hostname="runnervm5g69j" time="0.062">
+<testcase name="allerRetour"
+<testsuite name="com.koala.colis.CarrierTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:09:28.079Z" hostname="runnervm5g69j" time="0.461">
+<testcase name="detection"
+<testcase name="amazon"
+<testcase name="partage"
+<testcase name="codePostalEtiquette"
+<testcase name="liens"
+<testcase name="recherche"
+<testcase name="codeBarresMondialRelay"
+<testsuite name="com.koala.colis.DetectTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:09:28.556Z" hostname="runnervm5g69j" time="0.385">
+<testcase name="fauxPositifs"
+<testcase name="pasDeCodePostalDevine"
+<testcase name="transporteurNomme"
+<testcase name="venteVinted"
+<testcase name="transactionIgnoree"
+<testcase name="smsTransporteur"
+<testsuite name="com.koala.colis.DiagsTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:09:28.948Z" hostname="runnervm5g69j" time="0.077">
+<testcase name="seulementLesProblemes"
+<testsuite name="com.koala.colis.ExtractTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:09:29.047Z" hostname="runnervm5g69j" time="0.76">
+<testcase name="amazonCommande"
+<testcase name="jsonFacon_laPoste"
+<testcase name="texteSeul"
+<testcase name="glsCodesEtTexte"
+<testcase name="upsEtiquetteSeulement"
+<testcase name="texteSansDates"
+<testcase name="dates"
+<testcase name="jsonImbrique_statutObjetEtEpoch"
+<testcase name="dpdCloudflare"
+<testcase name="amazonListeDesCommandes"
+<testcase name="libelles"
+<testcase name="menusIgnores"
+<testcase name="mondialRelayIntrouvable"
+<testcase name="jsonFacon_mondialRelay_dateEtHeureSeparees"
+<testcase name="chronopostTableau"
+<testcase name="livraisonPrevue"
+<testcase name="chronopostEnPreparation"
+<testsuite name="com.koala.colis.InboxTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:09:29.809Z" hostname="runnervm5g69j" time="0.03">
+<testcase name="ajoutEtComplement"
+<testsuite name="com.koala.colis.PickupTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:09:29.844Z" hostname="runnervm5g69j" time="0.122">
+<testcase name="pasEnRelais"
+<testcase name="laPosteConsigneEtRelais"
+<testcase name="mondialRelay5Jours"
+<testsuite name="com.koala.colis.ScreenshotTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:09:29.993Z" hostname="runnervm5g69j" time="22.026">
+<testcase name="detection"
+<testcase name="notificationColisRepere"
+<testcase name="envoyes"
+<testcase name="accueil"
+<testcase name="widget"
+<testcase name="vide"
+<testcase name="ajout"
+<testcase name="fiche"
+<testcase name="lienPokoalashop"
+<testsuite name="com.koala.colis.SourcesTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T15:09:52.021Z" hostname="runnervm5g69j" time="0.054">
+<testcase name="outlookCoupeParDefaut"
