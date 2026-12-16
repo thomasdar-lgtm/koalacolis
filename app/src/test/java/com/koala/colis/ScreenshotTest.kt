@@ -56,15 +56,18 @@ class ScreenshotTest {
             val canvas = Canvas(bmp)
             v.draw(canvas)
             // Fenêtres par-dessus (menu du bas, fenêtres de dialogue) : dessinées à leur place
-            runCatching {
+            val r = runCatching {
                 val g = Class.forName("android.view.WindowManagerGlobal").getMethod("getInstance").invoke(null)
                 val f = g.javaClass.getDeclaredField("mViews").apply { isAccessible = true }
                 @Suppress("UNCHECKED_CAST")
                 (f.get(g) as List<android.view.View>).filter { it !== v && it.width > 0 }.forEach { w ->
                     val loc = IntArray(2); w.getLocationOnScreen(loc)
+                    println("SHOT $name fenêtre ${w.javaClass.name} ${w.width}x${w.height} @${loc.toList()}")
                     canvas.save(); canvas.translate(loc[0].toFloat(), loc[1].toFloat()); w.draw(canvas); canvas.restore()
                 }
+                println("SHOT $name vues=${(f.get(g) as List<*>).size}")
             }
+            r.exceptionOrNull()?.let { println("SHOT $name erreur $it") }
             val dir = File("build/shots").apply { mkdirs() }
             File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
