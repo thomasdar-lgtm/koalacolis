@@ -83,7 +83,7 @@ class ScreenshotTest {
     fun accueil() { seed(); shoot("1-accueil") }
 
     @Test
-    fun reglages() { seed(); shoot("9-reglages") { it.app.menu = true } }
+    fun reglages() { seed(); SheetPreview.inline = true; try { shoot("9-reglages") { it.app.menu = true } } finally { SheetPreview.inline = false } }
 
     @Test
     fun envoyes() { seed(); shoot("2-envoyes") { it.app.tab = 1 } }
