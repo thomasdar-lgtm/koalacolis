@@ -80,10 +80,10 @@ fun SettingsScreen(app: AppState, checkUpdate: () -> Unit) {
 
             Group("Application")
             Item(G.Refresh, "Vérifier les mises à jour", "Version installée : ${BuildConfig.VERSION_NAME}") { checkUpdate() }
-            if (diags > 0) {
-                Item(G.Share, "Envoyer les diagnostics", "$diags colis enregistrés") { Diags.share(ctx) }
-                Item(G.Trash, "Effacer les diagnostics", null, danger = true) { Diags.clear(ctx); diags = 0; app.msg("Diagnostics effacés") }
-            }
+            // Diagnostics : une seule ligne (envoyer en la touchant, effacer avec la corbeille)
+            if (diags > 0) Item(G.Share, "Envoyer les diagnostics", "$diags colis enregistrés", trail = {
+                IconBtn(G.Trash, Red, 40) { Diags.clear(ctx); diags = 0; app.msg("Diagnostics effacés") }
+            }) { Diags.share(ctx) }
         }
     }
 
@@ -106,15 +106,15 @@ fun SettingsScreen(app: AppState, checkUpdate: () -> Unit) {
 
 @Composable
 private fun Group(t: String) = Text(
-    t.uppercase(), Modifier.padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 2.dp),
+    t.uppercase(), Modifier.padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 0.dp),
     color = Muted, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.2.sp,
 )
 
 /** Une ligne de réglage ; `on` non nul = interrupteur à droite. */
 @Composable
-private fun Item(g: G, label: String, sub: String?, on: Boolean? = null, danger: Boolean = false, onClick: () -> Unit) {
+private fun Item(g: G, label: String, sub: String?, on: Boolean? = null, danger: Boolean = false, trail: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 22.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 22.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Glyph(g, if (danger) Red else Yellow, 22.dp)
@@ -127,5 +127,6 @@ private fun Item(g: G, label: String, sub: String?, on: Boolean? = null, danger:
             checked = on, onCheckedChange = { onClick() },
             colors = SwitchDefaults.colors(checkedThumbColor = Navy, checkedTrackColor = Yellow),
         )
+        trail?.invoke()
     }
 }

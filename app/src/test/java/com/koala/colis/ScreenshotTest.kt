@@ -64,7 +64,12 @@ class ScreenshotTest {
     fun accueil() { seed(); shoot("1-accueil") }
 
     @Test
-    fun reglages() { seed(); shoot("9-reglages") { it.app.screen = Screen.Settings } }
+    fun reglages() {
+        seed()
+        // Pire cas : diagnostics présents (ligne en plus)
+        Diags.record(ApplicationProvider.getApplicationContext(), Store.state.value.first(), "essai", null)
+        shoot("9-reglages") { it.app.screen = Screen.Settings }
+    }
 
     @Test
     fun envoyes() { seed(); shoot("2-envoyes") { it.app.tab = 1 } }
