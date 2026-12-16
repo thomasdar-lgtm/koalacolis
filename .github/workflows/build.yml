@@ -78,7 +78,7 @@ jobs:
             tail -150 build.log > /tmp/report/tail.txt
             cp app/build/shots/*.png /tmp/report/ 2>/dev/null || true
           fi
-          for f in app/build/test-results/testDebugUnitTest/*.xml; do [ -f "$f" ] && grep -o '<testsuite [^>]*>' "$f"; grep -o '<testcase name="[^"]*"' "$f"; grep -A3 '<failure' "$f" | head -20; done > /tmp/report/tests.txt 2>/dev/null || true
+          for f in app/build/test-results/testDebugUnitTest/*.xml; do [ -f "$f" ] && grep -o '<testsuite [^>]*>' "$f"; grep -o '<testcase name="[^"]*"' "$f"; grep -A3 '<failure' "$f" | head -20; grep -o 'SHOT[^&<]*' "$f"; done > /tmp/report/tests.txt 2>/dev/null || true
           cd /tmp/report
           git init -q -b build-logs
           git config user.name "build-bot"
