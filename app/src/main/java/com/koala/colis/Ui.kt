@@ -187,58 +187,6 @@ fun Chip(text: String, selected: Boolean, color: Color? = null, glyph: G? = null
 
 data class SheetItem(val g: G, val label: String, val danger: Boolean = false, val sub: String? = null, val onClick: () -> Unit)
 
-/** Groupe de réglages avec un titre (« Sauvegarde », « Dépannage »…). */
-data class SheetGroup(val title: String, val items: List<SheetItem>)
-
-/** Captures de contrôle : le menu du bas s'affiche dans l'écran au lieu d'une fenêtre à part (que les tests ne voient pas). */
-object SheetPreview { var inline = false }
-
-/** Menu de réglages rangé par groupes, avec une ligne d'explication sous chaque entrée. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun GroupSheet(title: String, groups: List<SheetGroup>, onDismiss: () -> Unit) {
-    if (SheetPreview.inline) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.BottomCenter) {
-            Column(Modifier.fillMaxWidth().fillMaxHeight(0.88f).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Card).padding(top = 22.dp)) {
-                GroupList(title, groups, onDismiss)
-            }
-        }
-        return
-    }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Card,
-        contentColor = Color.White,
-    ) { GroupList(title, groups, onDismiss) }
-}
-
-@Composable
-private fun GroupList(title: String, groups: List<SheetGroup>, onDismiss: () -> Unit) {
-    Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-        Text(title, Modifier.padding(horizontal = 24.dp).padding(bottom = 4.dp), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
-        groups.filter { it.items.isNotEmpty() }.forEach { g ->
-            Text(
-                g.title.uppercase(), Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 4.dp),
-                color = Muted, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.2.sp,
-            )
-            g.items.forEach { it ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { onDismiss(); it.onClick() }.padding(horizontal = 24.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Glyph(it.g, if (it.danger) Red else Yellow, 22.dp)
-                    Spacer(Modifier.width(18.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(it.label, color = if (it.danger) Red else Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        if (it.sub != null) Text(it.sub, color = Muted, fontSize = 13.sp)
-                    }
-                }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActionSheet(title: String?, items: List<SheetItem>, onDismiss: () -> Unit) {

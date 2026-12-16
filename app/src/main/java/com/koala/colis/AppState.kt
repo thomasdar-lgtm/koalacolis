@@ -15,6 +15,7 @@ sealed class Screen {
     data class Edit(val draft: Draft) : Screen()
     data class Web(val id: String) : Screen()
     data object AmazonLogin : Screen()
+    data object Settings : Screen()
 }
 
 /** Formulaire d'ajout ou de modification. */
@@ -35,8 +36,8 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
 
     var screen by mutableStateOf<Screen>(Screen.Home)
     var tab by mutableStateOf(0)
-    /** Menu des réglages de l'accueil ouvert. */
-    var menu by mutableStateOf(false)
+    /** Archives visibles dans la liste (réglage, pas enregistré). */
+    var showArchived by mutableStateOf(false)
     val busy = mutableStateListOf<String>()
     var refreshingAll by mutableStateOf(false)
     val upd = UpdateState()

@@ -89,31 +89,16 @@ fun Steps(st: St, modifier: Modifier = Modifier, h: Dp = 5.dp) {
 @Composable
 fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
     val all by Store.state.collectAsState()
-    var showArchived by remember { mutableStateOf(false) }
-    var showSources by remember { mutableStateOf(false) }
-    var showCp by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     var detectOn by remember { mutableStateOf(Suggestions.enabled(ctx)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { detectOn = Suggestions.enabled(ctx) }
-    val saveTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        runCatching { Backup.write(ctx, uri) }
-            .onSuccess { app.msg("Sauvegarde faite : $it colis") }
-            .onFailure { app.msg("Sauvegarde impossible : ${it.message}") }
-    }
-    val openFrom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        runCatching { Backup.read(ctx, uri) }
-            .onSuccess { app.msg(if (it == 0) "Rien à restaurer : tous ces colis sont déjà là" else "$it colis restaurés") }
-            .onFailure { app.msg("Restauration impossible : ${it.message}") }
-    }
     var searching by remember { mutableStateOf(false) }
     var q by remember { mutableStateOf("") }
     val mine = all.filter { it.outgoing == (app.tab == 1) && Search.matches(it, q) }
     val running = mine.filter { !it.archived && !it.done }.sortedByDescending { it.lastTime }
     val delivered = mine.filter { !it.archived && it.done }.sortedByDescending { it.lastTime }
     val archived = mine.filter { it.archived }.sortedByDescending { it.lastTime }
-    val showArch = showArchived || q.isNotBlank() // une recherche fouille aussi les archives
+    val showArch = app.showArchived || q.isNotBlank() // une recherche fouille aussi les archives
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -124,7 +109,7 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
                     CircularProgressIndicator(Modifier.size(22.dp), color = Yellow, strokeWidth = 2.5.dp)
                 } else IconBtn(G.Refresh) { app.refreshAll() }
                 IconBtn(if (searching) G.Close else G.Search) { searching = !searching; if (!searching) q = "" }
-                IconBtn(G.More) { app.menu = true }
+                IconBtn(G.More) { app.screen = Screen.Settings }
             }
             // Onglets
             Row(
@@ -174,7 +159,7 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
                         Pill("Ajouter un colis", primary = true, glyph = G.Plus) { app.newParcel() }
                         if (archived.isNotEmpty()) {
                             Spacer(Modifier.height(10.dp))
-                            Pill("Voir les archives (${archived.size})", glyph = G.Archive) { showArchived = true }
+                            Pill("Voir les archives (${archived.size})", glyph = G.Archive) { app.showArchived = true }
                         }
                     }
                 } else LazyColumn(
@@ -194,7 +179,7 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
                             items(archived, key = { it.id }) { ParcelCard(it, false, dim = true) { app.open(it.id) } }
                         } else item {
                             Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
-                                Pill("Voir les archives (${archived.size})", glyph = G.Archive) { showArchived = true }
+                                Pill("Voir les archives (${archived.size})", glyph = G.Archive) { app.showArchived = true }
                             }
                         }
                     }
@@ -213,53 +198,6 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
         }
     }
 
-    if (showSources) SourcesDialog { showSources = false }
-    if (showCp) {
-        var v by remember { mutableStateOf(app.myCp) }
-        KDialog("Mon code postal", { showCp = false }, buttons = {
-            Pill("Annuler") { showCp = false }
-            Pill("Enregistrer", primary = true, enabled = v.length == 5) { app.saveMyCp(v); showCp = false; app.msg("Code postal enregistré : $v") }
-        }) {
-            Column {
-                Text("Utilisé pour les colis que tu reçois (Mondial Relay, Colis Privé). Jamais celui d'un acheteur.", color = Soft, fontSize = 13.sp)
-                Spacer(Modifier.height(10.dp))
-                Field(v, { v = it.filter(Char::isDigit).take(5) }, "Code postal",
-                    keyboard = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
-            }
-        }
-    }
-
-    if (app.menu) GroupSheet("Réglages", listOf(
-        SheetGroup("Affichage", listOf(
-            SheetItem(G.Archive, if (showArchived) "Masquer les archives" else "Afficher les archives",
-                sub = "Colis livrés que tu as rangés") { showArchived = !showArchived },
-        )),
-        SheetGroup("Ajout automatique", listOf(
-            SheetItem(G.Bell, "Détection des colis",
-                sub = if (detectOn) "Activée : les numéros de suivi de tes notifications sont proposés" else "Désactivée — touche pour l'activer") { Suggestions.openSettings(ctx) },
-            SheetItem(G.Info, "Applis surveillées", sub = "Choisir où chercher (Gmail, Vinted…)") { showSources = true },
-        )),
-        SheetGroup("Suivi", listOf(
-            SheetItem(G.Pin, "Mon code postal",
-                sub = (if (app.myCp.isEmpty()) "À renseigner" else app.myCp) + " · pour Mondial Relay et Colis Privé") { showCp = true },
-            SheetItem(G.Link, "Compte Amazon", sub = "Se connecter pour suivre tes commandes") { app.screen = Screen.AmazonLogin },
-        )),
-        SheetGroup("Sauvegarde", listOf(
-            SheetItem(G.Backup, "Sauvegarder les colis", sub = "Dans un fichier ou sur Google Drive") { saveTo.launch(Backup.fileName()) },
-            SheetItem(G.Restore, "Restaurer une sauvegarde", sub = "Ajoute les colis absents de la liste") {
-                openFrom.launch(arrayOf("application/json", "application/octet-stream", "*/*"))
-            },
-        )),
-        SheetGroup("Application", listOf(
-            SheetItem(G.Refresh, "Vérifier les mises à jour", sub = "Version installée : ${BuildConfig.VERSION_NAME}") { checkUpdate() },
-        )),
-        SheetGroup("Dépannage", Diags.count(ctx).let { n ->
-            if (n == 0) emptyList() else listOf(
-                SheetItem(G.Share, "Envoyer les diagnostics", sub = "$n colis enregistrés") { Diags.share(ctx) },
-                SheetItem(G.Trash, "Effacer les diagnostics", danger = true) { Diags.clear(ctx); app.msg("Diagnostics effacés") },
-            )
-        }),
-    )) { app.menu = false }
 }
 
 @Composable
