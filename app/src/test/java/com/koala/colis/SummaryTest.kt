@@ -11,13 +11,13 @@ class SummaryTest {
     @Test
     fun vintedPlusieursArticles() {
         val s = sug("L'équipe Vinted 📎 Bordereau d'envoi Vinted - à utiliser avant le 23/12/2026 13 h 21 pour Poissirène, Stari, Tiplouf, Hypotrempe Bordereau d'envoi Vinted - à utiliser avant le 23/12/2026 13 h 21 pour Poissirène, Stari, Tiplouf, Hypotrempe Bonjour thom.d4", "L'équipe Vinted")
-        assertEquals("Vinted · Poissirène, Stari, Tiplouf, Hypotrempe · avant le 23/12", Summary.of(s, "Gmail"))
+        assertEquals("Vinted · Poissirène, Stari, Tiplouf, Hypotrempe", Summary.of(s, "Gmail"))
     }
 
     @Test
     fun vintedUnArticleSansTitre() {
         val s = sug("L'équipe Vinted 📎 Bordereau d'envoi Vinted - à utiliser avant le 22/12/2026 13 h 39 pour Psykokwak Bordereau d'envoi Vinted - à utiliser avant le 22/12/2026 13")
-        assertEquals("Vinted · Psykokwak · avant le 22/12", Summary.of(s, "Gmail"))
+        assertEquals("Vinted · Psykokwak", Summary.of(s, "Gmail"))
     }
 
     @Test

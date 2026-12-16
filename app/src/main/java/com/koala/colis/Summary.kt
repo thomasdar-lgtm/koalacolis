@@ -35,7 +35,7 @@ object Summary {
         if (shop == "Vinted") {
             // « Bordereau d'envoi Vinted - à utiliser avant le 23/12/2026 13 h 21 pour Poissirène, Stari, Tiplouf »
             Regex("à utiliser avant le (\\d{1,2}/\\d{1,2})[^p]*?pour (.+?)(?= Bordereau| Bonjour| Salut|\\. |$)").find(text)?.let {
-                return it.groupValues[2].trim().trimEnd('.', ',') + " · avant le " + it.groupValues[1]
+                return it.groupValues[2].trim().trimEnd('.', ',')
             }
             Regex("[«“\"](.{2,60}?)[»”\"]").find(text)?.let { return it.groupValues[1].trim() }
             return ""
