@@ -239,6 +239,34 @@ private fun GroupList(title: String, groups: List<SheetGroup>, onDismiss: () -> 
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ActionSheet(title: String?, items: List<SheetItem>, onDismiss: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Card,
+        contentColor = Color.White,
+    ) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
+            if (title != null) Text(
+                title, Modifier.padding(horizontal = 24.dp, vertical = 6.dp), color = Muted, fontSize = 14.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            items.forEach { it ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { onDismiss(); it.onClick() }.padding(horizontal = 24.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Glyph(it.g, if (it.danger) Red else Yellow, 22.dp)
+                    Spacer(Modifier.width(18.dp))
+                    Text(it.label, color = if (it.danger) Red else Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
 /** Voile « travail en cours » par-dessus tout l'écran. */
 @Composable
 fun BusyOverlay(label: String, progress: Float?) {
