@@ -382,7 +382,7 @@ private fun SuggestionBox(list: List<Suggestion>, app: AppState, pad: Dp) {
                     )
                     if (s.title.isNotEmpty()) Text("De : ${s.title}", color = Soft, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        s.excerpt.removePrefix(s.title).trim().ifEmpty { s.excerpt }, color = Soft, fontSize = 12.sp,
+                        s.excerpt.removePrefix(s.title).trimStart(' ', ':', '-', '—', '·').trim().ifEmpty { s.excerpt }, color = Soft, fontSize = 12.sp,
                         maxLines = if (open) 8 else 1, overflow = TextOverflow.Ellipsis,
                     )
                     if (!open) Text("Voir le message", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.Bold)
