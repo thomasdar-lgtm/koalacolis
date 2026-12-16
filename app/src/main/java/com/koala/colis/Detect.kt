@@ -111,27 +111,6 @@ object Suggestions {
         }.toString())
     }
 
-    /** Liens vers le mail / message d'origine, gardés tant que l'appli tourne. */
-    val origins = java.util.concurrent.ConcurrentHashMap<String, PendingIntent>()
-
-    /**
-     * Rouvre le message où le colis a été repéré : la notification d'origine (mail précis) si on l'a encore,
-     * sinon l'appli d'où elle venait. Renvoie false si rien n'a pu s'ouvrir.
-     */
-    fun openOrigin(ctx: Context, s: Suggestion): Boolean {
-        val pi = origins[s.number]
-            ?: s.key.takeIf { it.isNotEmpty() }?.let { k ->
-                runCatching { NotifWatcher.instance?.activeNotifications?.firstOrNull { it.key == k }?.notification?.contentIntent }.getOrNull()
-            }
-        if (pi != null && runCatching {
-                val opts = if (android.os.Build.VERSION.SDK_INT >= 34) android.app.ActivityOptions.makeBasic()
-                    .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null
-                pi.send(ctx, 0, null, null, null, null, opts)
-            }.isSuccess) return true
-        val launch = ctx.packageManager.getLaunchIntentForPackage(s.source) ?: return false
-        return runCatching { ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-    }
-
     fun appName(ctx: Context, pkg: String): String = runCatching {
         val pm = ctx.packageManager
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
@@ -161,7 +140,6 @@ class NotifWatcher : NotificationListenerService() {
         val s = Detector.find(text, sbn.packageName)
             ?.copy(title = e.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty(), key = sbn.key) ?: return
         Sources.seen(ctx, sbn.packageName)
-        sbn.notification.contentIntent?.let { Suggestions.origins.putIfAbsent(s.number, it) }
         if (Suggestions.offer(s)) notifySuggestion(ctx, s)
     }
 
@@ -185,11 +163,7 @@ class NotifWatcher : NotificationListenerService() {
         runCatching { NotificationManagerCompat.from(ctx).notify(s.number.hashCode(), n) }
     }
 
-    override fun onListenerConnected() { instance = this }
-    override fun onListenerDisconnected() { if (instance === this) instance = null }
-
     companion object {
         const val EXTRA_SUGGEST = "suggest"
-        @Volatile var instance: NotifWatcher? = null
     }
 }

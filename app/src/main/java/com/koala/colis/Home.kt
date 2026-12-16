@@ -373,7 +373,7 @@ private fun SuggestionBox(list: List<Suggestion>, app: AppState, pad: Dp) {
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 CarrierBadge(c, 38.dp)
                 Spacer(Modifier.width(10.dp))
-                // Toucher le texte : message complet et lien vers le mail d'origine
+                // Toucher le texte : message complet
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { open = !open }) {
                     Text(s.number, fontWeight = FontWeight.Black, fontSize = 15.sp, maxLines = 1)
                     Text(
@@ -385,15 +385,10 @@ private fun SuggestionBox(list: List<Suggestion>, app: AppState, pad: Dp) {
                         s.excerpt.removePrefix(s.title).trimStart(' ', ':', '-', '—', '·').trim().ifEmpty { s.excerpt }, color = Soft, fontSize = 12.sp,
                         maxLines = if (open) 8 else 1, overflow = TextOverflow.Ellipsis,
                     )
-                    if (!open) Text("Voir le message", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(if (open) "Réduire" else "Voir le message", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
                 IconBtn(G.Close, Muted, 40) { Suggestions.remove(s.number, forget = true) }
                 IconBtn(G.Plus, Navy, 40, bg = Yellow) { app.addSuggestion(s) }
-            }
-            if (open) Row(Modifier.padding(start = 48.dp, bottom = 6.dp)) {
-                Pill("Ouvrir dans $src", glyph = G.Link) {
-                    if (!Suggestions.openOrigin(ctx, s)) app.msg("Impossible d'ouvrir $src")
-                }
             }
         }
     }
