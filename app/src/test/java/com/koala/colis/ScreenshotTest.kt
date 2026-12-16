@@ -64,6 +64,9 @@ class ScreenshotTest {
     fun accueil() { seed(); shoot("1-accueil") }
 
     @Test
+    fun reglages() { seed(); shoot("9-reglages") { it.app.menu = true } }
+
+    @Test
     fun envoyes() { seed(); shoot("2-envoyes") { it.app.tab = 1 } }
 
     @Test

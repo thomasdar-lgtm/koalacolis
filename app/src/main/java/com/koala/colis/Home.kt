@@ -89,7 +89,6 @@ fun Steps(st: St, modifier: Modifier = Modifier, h: Dp = 5.dp) {
 @Composable
 fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
     val all by Store.state.collectAsState()
-    var menu by remember { mutableStateOf(false) }
     var showArchived by remember { mutableStateOf(false) }
     var showSources by remember { mutableStateOf(false) }
     var showCp by remember { mutableStateOf(false) }
@@ -125,7 +124,7 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
                     CircularProgressIndicator(Modifier.size(22.dp), color = Yellow, strokeWidth = 2.5.dp)
                 } else IconBtn(G.Refresh) { app.refreshAll() }
                 IconBtn(if (searching) G.Close else G.Search) { searching = !searching; if (!searching) q = "" }
-                IconBtn(G.More) { menu = true }
+                IconBtn(G.More) { app.menu = true }
             }
             // Onglets
             Row(
@@ -230,24 +229,37 @@ fun HomeScreen(app: AppState, checkUpdate: () -> Unit) {
         }
     }
 
-    if (menu) ActionSheet(
-        "Koalacolis ${BuildConfig.VERSION_NAME}",
-        listOf(
-            SheetItem(G.Archive, if (showArchived) "Masquer les archives" else "Afficher les archives") { showArchived = !showArchived },
-            SheetItem(G.Bell, if (detectOn) "Détection auto des colis : activée" else "Activer la détection auto des colis") { Suggestions.openSettings(ctx) },
-            SheetItem(G.Info, "Applis surveillées (Gmail, Outlook…)") { showSources = true },
-            SheetItem(G.Link, "Connecter Amazon (suivi des commandes)") { app.screen = Screen.AmazonLogin },
-            SheetItem(G.Pin, if (app.myCp.isEmpty()) "Mon code postal : à renseigner" else "Mon code postal : ${app.myCp}") { showCp = true },
-            SheetItem(G.Backup, "Sauvegarder les colis (fichier ou Drive)") { saveTo.launch(Backup.fileName()) },
-            SheetItem(G.Restore, "Restaurer une sauvegarde") { openFrom.launch(arrayOf("application/json", "application/octet-stream", "*/*")) },
-            SheetItem(G.Refresh, "Vérifier les mises à jour") { checkUpdate() },
-        ) + Diags.count(ctx).let { n ->
+    if (app.menu) GroupSheet("Réglages", listOf(
+        SheetGroup("Affichage", listOf(
+            SheetItem(G.Archive, if (showArchived) "Masquer les archives" else "Afficher les archives",
+                sub = "Colis livrés que tu as rangés") { showArchived = !showArchived },
+        )),
+        SheetGroup("Ajout automatique", listOf(
+            SheetItem(G.Bell, "Détection des colis",
+                sub = if (detectOn) "Activée : les numéros de suivi de tes notifications sont proposés" else "Désactivée — touche pour l'activer") { Suggestions.openSettings(ctx) },
+            SheetItem(G.Info, "Applis surveillées", sub = "Choisir où chercher (Gmail, Vinted…)") { showSources = true },
+        )),
+        SheetGroup("Suivi", listOf(
+            SheetItem(G.Pin, "Mon code postal",
+                sub = (if (app.myCp.isEmpty()) "À renseigner" else app.myCp) + " · pour Mondial Relay et Colis Privé") { showCp = true },
+            SheetItem(G.Link, "Compte Amazon", sub = "Se connecter pour suivre tes commandes") { app.screen = Screen.AmazonLogin },
+        )),
+        SheetGroup("Sauvegarde", listOf(
+            SheetItem(G.Backup, "Sauvegarder les colis", sub = "Dans un fichier ou sur Google Drive") { saveTo.launch(Backup.fileName()) },
+            SheetItem(G.Restore, "Restaurer une sauvegarde", sub = "Ajoute les colis absents de la liste") {
+                openFrom.launch(arrayOf("application/json", "application/octet-stream", "*/*"))
+            },
+        )),
+        SheetGroup("Application", listOf(
+            SheetItem(G.Refresh, "Vérifier les mises à jour", sub = "Version installée : ${BuildConfig.VERSION_NAME}") { checkUpdate() },
+        )),
+        SheetGroup("Dépannage", Diags.count(ctx).let { n ->
             if (n == 0) emptyList() else listOf(
-                SheetItem(G.Info, "Envoyer les diagnostics ($n colis)") { Diags.share(ctx) },
-                SheetItem(G.Trash, "Effacer les diagnostics") { Diags.clear(ctx); app.msg("Diagnostics effacés") },
+                SheetItem(G.Share, "Envoyer les diagnostics", sub = "$n colis enregistrés") { Diags.share(ctx) },
+                SheetItem(G.Trash, "Effacer les diagnostics", danger = true) { Diags.clear(ctx); app.msg("Diagnostics effacés") },
             )
-        },
-    ) { menu = false }
+        }),
+    )) { app.menu = false }
 }
 
 @Composable

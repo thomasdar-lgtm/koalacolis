@@ -35,6 +35,8 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
 
     var screen by mutableStateOf<Screen>(Screen.Home)
     var tab by mutableStateOf(0)
+    /** Menu des réglages de l'accueil ouvert. */
+    var menu by mutableStateOf(false)
     val busy = mutableStateListOf<String>()
     var refreshingAll by mutableStateOf(false)
     val upd = UpdateState()
