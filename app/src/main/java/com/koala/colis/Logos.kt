@@ -24,6 +24,7 @@ object Logos {
         Carrier.GLS to "gls-group.com",
         Carrier.UPS to "ups.com",
         Carrier.DHL to "dhl.com",
+        Carrier.FEDEX to "fedex.com",
         Carrier.COLISPRIVE to "colisprive.com",
         Carrier.AMAZON to "amazon.fr",
     )

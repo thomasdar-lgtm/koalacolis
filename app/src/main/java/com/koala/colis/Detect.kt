@@ -30,9 +30,9 @@ data class Suggestion(
 object Detector {
     private val context = Regex(
         "(?<![a-z])(colis|suivi|suivre|livraison|livre|expedi|envoi|relais|parcel|tracking|track|commande|transporteur|bordereau|" +
-            "chronopost|colissimo|la poste|mondial relay|dpd|gls|ups|dhl|colis prive|vinted|shipment|delivery)"
+            "chronopost|colissimo|la poste|mondial relay|dpd|gls|ups|dhl|fedex|colis prive|vinted|shipment|delivery)"
     )
-    private val strong = Regex("(?<![a-z])(colis|suivi|suivre|relais|tracking|transporteur|bordereau|chronopost|colissimo|mondial relay|dpd|gls|ups|dhl|colis prive|parcel)")
+    private val strong = Regex("(?<![a-z])(colis|suivi|suivre|relais|tracking|transporteur|bordereau|chronopost|colissimo|mondial relay|dpd|gls|ups|dhl|fedex|colis prive|parcel)")
     private val outgoingHint = Regex("(?<![a-z])(tu as vendu|vous avez vendu|a expedier|bordereau|envoie le colis|envoyer le colis|depose ton colis|deposez votre colis|ton acheteur|votre acheteur)")
 
     /** Ignore les applis qui n'ont rien à voir (et la nôtre). */

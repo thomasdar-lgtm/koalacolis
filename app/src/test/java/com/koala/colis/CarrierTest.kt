@@ -20,6 +20,10 @@ class CarrierTest {
         assertEquals(Carrier.CHRONOPOST, Carrier.detect("XW698347650TS").first())
         assertEquals(Carrier.CHRONOPOST, Carrier.detect("ZU002797914JF").first())
         assertEquals(Carrier.MONDIAL, Carrier.detect("12345678").first())
+        assertEquals(Carrier.FEDEX, Carrier.detect("7712 3456 7890").first())
+        assertEquals(Carrier.FEDEX, Carrier.detect("612345678901234").first())
+        assertEquals(Carrier.FEDEX, ShareParser.parse("FedEx : votre colis 771234567890 est en route")!!.carrier)
+        assertEquals("771234567890", ShareParser.fromBarcode("9622001900000000000000771234567890")!!.number)
         assertEquals(Carrier.DPD, Carrier.detect("25012345678901").first())
         assertEquals(Carrier.OTHER, Carrier.detect("ABC").first())
     }

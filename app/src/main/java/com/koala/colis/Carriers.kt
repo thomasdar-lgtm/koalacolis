@@ -26,6 +26,9 @@ enum class Carrier(
         pattern = "https://www.ups.com/track?loc=fr_FR&tracknum={n}&requester=ST/trackdetails", hosts = listOf("ups.com")),
     DHL("DHL", "DHL", Color(0xFFFFCC00), Color(0xFFD40511),
         pattern = "https://www.dhl.com/fr-fr/home/suivi.html?tracking-id={n}&submit=1", hosts = listOf("dhl.")),
+    // FedEx (et l'ex-TNT) : 12 chiffres (Express), 15 (Ground), 20 ou 22 (SmartPost)
+    FEDEX("FedEx", "FDX", Color(0xFF4D148C), Color(0xFFFF6600),
+        pattern = "https://www.fedex.com/fedextrack/?trknbr={n}&locale=fr_FR", hosts = listOf("fedex.")),
     // Depuis la refonte (déc. 2026), le suivi demande aussi le code postal du destinataire
     COLISPRIVE("Colis Privé", "CP", Color(0xFFE5005A), Color.White, needsCp = true,
         pattern = "https://www.colisprive.com/moncolis/colis-iframe.aspx?lang=fr&numColis={n}", hosts = listOf("colisprive")),
@@ -64,10 +67,12 @@ enum class Carrier(
                 digits && n.length == 8 -> listOf(MONDIAL, OTHER)
                 digits && n.length == 10 -> listOf(DHL, COLISPRIVE, OTHER)
                 digits && n.length == 11 -> listOf(MONDIAL, GLS, CHRONOPOST, OTHER)
-                digits && n.length == 12 -> listOf(MONDIAL, OTHER)
+                digits && n.length == 12 -> listOf(FEDEX, MONDIAL, OTHER)
                 digits && n.length == 14 -> listOf(DPD, CHRONOPOST, OTHER)
+                digits && n.length == 15 -> listOf(FEDEX, OTHER)
                 digits && n.length == 16 -> listOf(COLISPRIVE, OTHER)
                 digits && n.length == 17 -> listOf(AMAZON, OTHER)
+                digits && (n.length == 20 || n.length == 22) -> listOf(FEDEX, OTHER)
                 else -> listOf(OTHER)
             }
         }
@@ -126,7 +131,7 @@ object ShareParser {
         Carrier.MONDIAL to Regex("mondial ?relay"), Carrier.CHRONOPOST to Regex("chronopost|shop2shop"),
         Carrier.LAPOSTE to Regex("colissimo|la poste"), Carrier.COLISPRIVE to Regex("colis prive"), Carrier.AMAZON to Regex("amazon"),
         Carrier.DPD to Regex("(?<![a-z])dpd(?![a-z])"), Carrier.GLS to Regex("(?<![a-z])gls(?![a-z])"),
-        Carrier.UPS to Regex("(?<![a-z])ups(?![a-z])"), Carrier.DHL to Regex("(?<![a-z])dhl(?![a-z])"),
+        Carrier.UPS to Regex("(?<![a-z])ups(?![a-z])"), Carrier.FEDEX to Regex("fed ?ex|(?<![a-z])tnt(?![a-z])"), Carrier.DHL to Regex("(?<![a-z])dhl(?![a-z])"),
     )
 
     /** Transporteur nommé dans le texte (« Mondial Relay », « Chronopost »…), s'il est compatible avec le numéro. */
@@ -146,6 +151,8 @@ object ShareParser {
         // Étiquette Mondial Relay : code-barres de 26 chiffres, le n° d'expédition (8 chiffres) est aux positions 3 à 10
         // ex. 56 17907334 0101008533267930 → 17907334 (étiquette réelle du 07/12/2026)
         if (n0.length == 26 && n0.all { it.isDigit() }) return Guess(n0.substring(2, 10), Carrier.MONDIAL, "")
+        // Étiquette FedEx : code-barres de 34 chiffres, le n° de suivi est à la fin (12 chiffres)
+        if (n0.length == 34 && n0.all { it.isDigit() }) return Guess(n0.takeLast(12), Carrier.FEDEX, "")
         parse(raw)?.let { return it }
         val n = Carrier.clean(raw)
         return if (n.length in 8..30 && n.count { it.isDigit() } >= 6) Guess(n, null, "") else null
