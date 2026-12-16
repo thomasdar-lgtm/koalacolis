@@ -68,6 +68,11 @@ class ScreenshotTest {
                 println("SHOT $name vues=${(f.get(g) as List<*>).size}")
             }
             r.exceptionOrNull()?.let { println("SHOT $name erreur $it") }
+            org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView?.let { d ->
+                println("SHOT $name dialogue ${d.width}x${d.height}")
+                val loc = IntArray(2); d.getLocationOnScreen(loc)
+                canvas.save(); canvas.translate(loc[0].toFloat(), loc[1].toFloat()); d.draw(canvas); canvas.restore()
+            }
             val dir = File("build/shots").apply { mkdirs() }
             File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
