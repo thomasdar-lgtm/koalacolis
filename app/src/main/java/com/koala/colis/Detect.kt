@@ -25,6 +25,10 @@ data class Suggestion(
     val source: String,
     val excerpt: String,
     val t: Long = System.currentTimeMillis(),
+    /** Titre de la notification (expéditeur du mail, nom du contact…). */
+    val title: String = "",
+    /** Clé de la notification d'origine, pour la rouvrir tant qu'elle est affichée. */
+    val key: String = "",
 )
 
 object Detector {
@@ -48,7 +52,7 @@ object Detector {
         if (c == null || (c == Carrier.OTHER && g.carrier == null)) return null
         // Que des chiffres : il faut un vrai mot de suivi (pas juste « commande n° … »)
         if (g.carrier == null && g.number.all { it.isDigit() } && !strong.containsMatchIn(n)) return null
-        return Suggestion(g.number, g.carrier, g.postcode, outgoingHint.containsMatchIn(n), pkg, text.replace(Regex("\\s+"), " ").take(160))
+        return Suggestion(g.number, g.carrier, g.postcode, outgoingHint.containsMatchIn(n), pkg, text.replace(Regex("\\s+"), " ").take(400))
     }
 }
 
@@ -71,6 +75,7 @@ object Suggestions {
                 Suggestion(
                     s.getString("n"), s.optString("c").ifEmpty { null }?.let { runCatching { Carrier.valueOf(it) }.getOrNull() },
                     s.optString("cp"), s.optBoolean("out"), s.optString("src"), s.optString("x"), s.optLong("t"),
+                    s.optString("ti"), s.optString("k"),
                 )
             }
             val d = o.getJSONArray("dismissed"); for (i in 0 until d.length()) dismissed += d.getString(i)
@@ -99,11 +104,32 @@ object Suggestions {
             put("list", JSONArray().apply {
                 list.forEach { s ->
                     put(JSONObject().put("n", s.number).put("c", s.carrier?.name ?: "").put("cp", s.postcode).put("out", s.outgoing)
-                        .put("src", s.source).put("x", s.excerpt).put("t", s.t))
+                        .put("src", s.source).put("x", s.excerpt).put("t", s.t).put("ti", s.title).put("k", s.key))
                 }
             })
             put("dismissed", JSONArray(dismissed.toList().takeLast(300)))
         }.toString())
+    }
+
+    /** Liens vers le mail / message d'origine, gardés tant que l'appli tourne. */
+    val origins = java.util.concurrent.ConcurrentHashMap<String, PendingIntent>()
+
+    /**
+     * Rouvre le message où le colis a été repéré : la notification d'origine (mail précis) si on l'a encore,
+     * sinon l'appli d'où elle venait. Renvoie false si rien n'a pu s'ouvrir.
+     */
+    fun openOrigin(ctx: Context, s: Suggestion): Boolean {
+        val pi = origins[s.number]
+            ?: s.key.takeIf { it.isNotEmpty() }?.let { k ->
+                runCatching { NotifWatcher.instance?.activeNotifications?.firstOrNull { it.key == k }?.notification?.contentIntent }.getOrNull()
+            }
+        if (pi != null && runCatching {
+                val opts = if (android.os.Build.VERSION.SDK_INT >= 34) android.app.ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null
+                pi.send(ctx, 0, null, null, null, null, opts)
+            }.isSuccess) return true
+        val launch = ctx.packageManager.getLaunchIntentForPackage(s.source) ?: return false
+        return runCatching { ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     }
 
     fun appName(ctx: Context, pkg: String): String = runCatching {
@@ -132,8 +158,10 @@ class NotifWatcher : NotificationListenerService() {
             e.getCharSequence(Notification.EXTRA_BIG_TEXT), e.getCharSequence(Notification.EXTRA_SUB_TEXT),
         ).joinToString("\n") + (e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n", prefix = "\n") ?: "")
         if (!Sources.allowed(ctx, sbn.packageName)) return
-        val s = Detector.find(text, sbn.packageName) ?: return
+        val s = Detector.find(text, sbn.packageName)
+            ?.copy(title = e.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty(), key = sbn.key) ?: return
         Sources.seen(ctx, sbn.packageName)
+        sbn.notification.contentIntent?.let { Suggestions.origins.putIfAbsent(s.number, it) }
         if (Suggestions.offer(s)) notifySuggestion(ctx, s)
     }
 
@@ -157,5 +185,11 @@ class NotifWatcher : NotificationListenerService() {
         runCatching { NotificationManagerCompat.from(ctx).notify(s.number.hashCode(), n) }
     }
 
-    companion object { const val EXTRA_SUGGEST = "suggest" }
+    override fun onListenerConnected() { instance = this }
+    override fun onListenerDisconnected() { if (instance === this) instance = null }
+
+    companion object {
+        const val EXTRA_SUGGEST = "suggest"
+        @Volatile var instance: NotifWatcher? = null
+    }
 }

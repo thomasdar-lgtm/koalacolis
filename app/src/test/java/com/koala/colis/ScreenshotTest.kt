@@ -79,7 +79,7 @@ class ScreenshotTest {
     fun detection() {
         seed()
         Suggestions.init(ApplicationProvider.getApplicationContext())
-        Suggestions.offer(Suggestion("6A11122233344", null, "", false, "com.google.android.apps.messaging", "Colissimo : votre colis 6A11122233344 sera livré demain"))
+        Suggestions.offer(Suggestion("6A11122233344", null, "", false, "com.google.android.apps.messaging", "Colissimo : votre colis 6A11122233344 sera livré demain", title = "Colissimo"))
         Suggestions.offer(Suggestion("11223344", Carrier.MONDIAL, "40465", true, "fr.vinted", "Tu as vendu un article ! Envoie le colis avec Mondial Relay"))
         shoot("6-detection")
     }

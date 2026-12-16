@@ -368,19 +368,32 @@ private fun SuggestionBox(list: List<Suggestion>, app: AppState, pad: Dp) {
         }
         list.take(3).forEach { s ->
             val c = s.carrier ?: Carrier.detect(s.number).first()
+            var open by remember(s.number) { mutableStateOf(false) }
+            val src = Suggestions.appName(ctx, s.source)
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 CarrierBadge(c, 38.dp)
                 Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
+                // Toucher le texte : message complet et lien vers le mail d'origine
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { open = !open }) {
                     Text(s.number, fontWeight = FontWeight.Black, fontSize = 15.sp, maxLines = 1)
                     Text(
-                        (if (s.outgoing) "Envoi · " else "") + "vu dans ${Suggestions.appName(ctx, s.source)} · ${ago(s.t)}",
+                        (if (s.outgoing) "Envoi · " else "") + "vu dans $src · ${ago(s.t)}",
                         color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    Text(s.excerpt, color = Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (s.title.isNotEmpty()) Text("De : ${s.title}", color = Soft, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        s.excerpt.removePrefix(s.title).trim().ifEmpty { s.excerpt }, color = Soft, fontSize = 12.sp,
+                        maxLines = if (open) 8 else 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!open) Text("Voir le message", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
                 IconBtn(G.Close, Muted, 40) { Suggestions.remove(s.number, forget = true) }
                 IconBtn(G.Plus, Navy, 40, bg = Yellow) { app.addSuggestion(s) }
+            }
+            if (open) Row(Modifier.padding(start = 48.dp, bottom = 6.dp)) {
+                Pill("Ouvrir dans $src", glyph = G.Link) {
+                    if (!Suggestions.openOrigin(ctx, s)) app.msg("Impossible d'ouvrir $src")
+                }
             }
         }
     }
