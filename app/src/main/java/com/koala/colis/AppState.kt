@@ -93,8 +93,8 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
         refresh(id)
     }
 
-    fun addSuggestion(s: Suggestion) {
-        screen = Screen.Edit(Draft(number = s.number, carrier = s.carrier, outgoing = s.outgoing, postcode = cpFor(s.outgoing, s.postcode)))
+    fun addSuggestion(s: Suggestion, name: String = Summary.name(s)) {
+        screen = Screen.Edit(Draft(number = s.number, name = name, carrier = s.carrier, outgoing = s.outgoing, postcode = cpFor(s.outgoing, s.postcode)))
     }
 
     fun refresh(id: String) {

@@ -330,15 +330,18 @@ private fun SuggestionBox(list: List<Suggestion>, app: AppState, pad: Dp) {
                         (if (s.outgoing) "Envoi · " else "") + "vu dans $src · ${ago(s.t)}",
                         color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    if (s.title.isNotEmpty()) Text("De : ${s.title}", color = Soft, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
+                    val sum = remember(s) { Summary.of(s, src) }
+                    if (sum.isNotEmpty()) Text(sum, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    else if (s.title.isNotEmpty()) Text("De : ${s.title}", color = Soft, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // Message complet seulement une fois déplié quand il y a un résumé
+                    if (open || sum.isEmpty()) Text(
                         s.excerpt.removePrefix(s.title).trimStart(' ', ':', '-', '—', '·').trim().ifEmpty { s.excerpt }, color = Soft, fontSize = 12.sp,
                         maxLines = if (open) 8 else 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(if (open) "Réduire" else "Voir le message", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
                 IconBtn(G.Close, Muted, 40) { Suggestions.remove(s.number, forget = true) }
-                IconBtn(G.Plus, Navy, 40, bg = Yellow) { app.addSuggestion(s) }
+                IconBtn(G.Plus, Navy, 40, bg = Yellow) { app.addSuggestion(s, Summary.name(s, src)) }
             }
         }
     }
