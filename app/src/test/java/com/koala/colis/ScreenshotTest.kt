@@ -3,7 +3,6 @@ package com.koala.colis
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
-import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,36 +46,18 @@ class ScreenshotTest {
     }
 
     private fun shoot(name: String, setup: (MainActivity) -> Unit = {}) {
-        val sc = ActivityScenario.launch(MainActivity::class.java)
-        sc.onActivity { setup(it) }
-        repeat(10) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(150) }
-        sc.onActivity { a ->
-            val v = a.window.decorView
-            val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bmp)
-            v.draw(canvas)
-            // Fenêtres par-dessus (menu du bas, fenêtres de dialogue) : dessinées à leur place
-            val r = runCatching {
-                val g = Class.forName("android.view.WindowManagerGlobal").getMethod("getInstance").invoke(null)
-                val f = g.javaClass.getDeclaredField("mViews").apply { isAccessible = true }
-                @Suppress("UNCHECKED_CAST")
-                (f.get(g) as List<android.view.View>).filter { it !== v && it.width > 0 }.forEach { w ->
-                    val loc = IntArray(2); w.getLocationOnScreen(loc)
-                    println("SHOT $name fenêtre ${w.javaClass.name} ${w.width}x${w.height} @${loc.toList()}")
-                    canvas.save(); canvas.translate(loc[0].toFloat(), loc[1].toFloat()); w.draw(canvas); canvas.restore()
-                }
-                println("SHOT $name vues=${(f.get(g) as List<*>).size}")
-            }
-            r.exceptionOrNull()?.let { println("SHOT $name erreur $it") }
-            org.robolectric.shadows.ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView?.let { d ->
-                println("SHOT $name dialogue ${d.width}x${d.height}")
-                val loc = IntArray(2); d.getLocationOnScreen(loc)
-                canvas.save(); canvas.translate(loc[0].toFloat(), loc[1].toFloat()); d.draw(canvas); canvas.restore()
-            }
-            val dir = File("build/shots").apply { mkdirs() }
-            File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
-        sc.close()
+        // L'état voulu est posé avant que l'écran soit affiché (après coup, Compose ne redessine pas sous Robolectric)
+        val ctl = org.robolectric.Robolectric.buildActivity(MainActivity::class.java).create()
+        setup(ctl.get())
+        ctl.start().resume().visible()
+        repeat(10) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100)) }
+        val a = ctl.get()
+        val v = a.window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(bmp))
+        val dir = File("build/shots").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        ctl.pause().stop().destroy()
     }
 
     @Test
