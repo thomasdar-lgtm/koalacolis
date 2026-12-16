@@ -38,7 +38,6 @@ object Summary {
                 return it.groupValues[2].trim().trimEnd('.', ',') + " · avant le " + it.groupValues[1]
             }
             Regex("[«“\"](.{2,60}?)[»”\"]").find(text)?.let { return it.groupValues[1].trim() }
-            Regex("(?:pour|article|commande) :? ?(.{2,60}?)(?= a été| est | Bonjour|\\. |$)").find(text)?.let { return it.groupValues[1].trim() }
             return ""
         }
         Regex("(?:commande|order).{0,40}?(?:n°|nº|no\\.?|#) ?([A-Z0-9-]{4,})", RegexOption.IGNORE_CASE).find(text)?.let {

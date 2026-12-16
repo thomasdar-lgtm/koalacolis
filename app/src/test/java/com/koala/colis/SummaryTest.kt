@@ -32,6 +32,11 @@ class SummaryTest {
     }
 
     @Test
+    fun vintedSansArticle() {
+        assertEquals("Vinted", Summary.of(sug("Tu as vendu un article ! Envoie le colis avec Mondial Relay", src = "fr.vinted"), "Vinted"))
+    }
+
+    @Test
     fun rienDUtile() {
         assertEquals("", Summary.of(sug("Votre colis 6A12345678901 arrive demain"), "Gmail"))
     }
