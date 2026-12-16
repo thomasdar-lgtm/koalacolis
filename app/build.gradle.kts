@@ -12,8 +12,8 @@ android {
         applicationId = "com.koala.colis"
         minSdk = 26
         targetSdk = 35
-        versionCode = 53
-        versionName = "1.19.0"
+        versionCode = 54
+        versionName = "1.19.1"
     }
 
     signingConfigs {
