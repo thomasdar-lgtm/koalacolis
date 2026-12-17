@@ -242,4 +242,18 @@ class ExtractTest {
         assertEquals(St.TAKEN, Extract.statusOf("Enlevé"))
         assertEquals(St.PICKUP, Extract.statusOf("Prêt pour enlèvement"))
     }
+
+    @Test
+    fun colisPriveDeposeBientotEnRelais() {
+        // Historique réel Colis Privé (17/12/2026), du plus récent au plus ancien
+        val ev = listOf(
+            "Votre colis va être prochainement déposé en Point Relais. le 17/12/2026",
+            "Votre colis est en cours de distribution par le livreur",
+            "Votre colis est arrivé sur notre agence régionale de distribution.",
+            "Votre colis est pris en charge par Colis Privé. Il va être expédié vers notre agence régionale de distribution.",
+            "Votre colis est en cours de préparation par l'expéditeur. Il nous sera confié prochainement.",
+        ).map { Ev(0L, it, "") }
+        assertEquals(St.OUT, Extract.statusOfEvents(ev))
+        assertEquals(St.PICKUP, Extract.statusOf("Votre colis a été déposé en Point Relais, il est disponible"))
+    }
 }

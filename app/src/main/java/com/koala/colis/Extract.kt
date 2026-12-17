@@ -181,6 +181,8 @@ object Extract {
     private val rules: List<Pair<St, Regex>> = listOf(
         // Tournures trompeuses à traiter avant les règles générales (GLS)
         St.INFO to re("bientot disponible sur (notre|le) reseau", "disponible sur notre reseau"),
+        // Colis Privé : « Votre colis va être prochainement déposé en Point Relais » = le livreur l'y apporte
+        St.OUT to re("(va etre|sera) (prochainement )?depose en (point )?relais"),
         St.DELIVERED to re("livraison en lieu sur", "livre en lieu sur", "depose a l endroit demande", "deposee? en lieu sur"),
         St.ISSUE to re(
             "n a pas pu etre (livre|distribue|remis)", "pas pu etre (livre|distribue)", "non (livre|distribue)", "echec",
@@ -220,7 +222,7 @@ object Extract {
         for ((st, r) in rules) {
             if (!r.containsMatchIn(s)) continue
             // « sera livré demain », « disponible à partir de… » : ce n'est pas encore fait
-            if ((st == St.DELIVERED || st == St.PICKUP) && future.containsMatchIn(s)) return St.TRANSIT
+            if ((st == St.DELIVERED || st == St.PICKUP || st == St.TAKEN) && future.containsMatchIn(s)) return St.TRANSIT
             return st
         }
         return null
