@@ -229,4 +229,17 @@ class ExtractTest {
         assertNotNull(Extract.parseDate("07.12.2026"))
         assertNull(Extract.parseDate("Colis en transit"))
     }
+
+    @Test
+    fun fedexEtapes() {
+        // Historique réel FedEx (17/12/2026), du plus récent au plus ancien
+        val ev = listOf(
+            "Dans véhicule FedEx pour livraison", "Au bureau FedEx local", "Enlevé", "En cours d'acheminement", "Enlevé",
+            "Informations concernant l'envoi fournies à FedEx",
+        ).map { Ev(0L, it, "") }
+        assertEquals(St.OUT, Extract.statusOfEvents(ev))
+        assertEquals(St.TRANSIT, Extract.statusOf("Au bureau FedEx local"))
+        assertEquals(St.TAKEN, Extract.statusOf("Enlevé"))
+        assertEquals(St.PICKUP, Extract.statusOf("Prêt pour enlèvement"))
+    }
 }

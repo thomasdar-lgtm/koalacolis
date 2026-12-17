@@ -190,10 +190,11 @@ object Extract {
         St.OUT to re(
             "en cours de livraison", "en livraison", "out for delivery", "livre aujourd", "livraison aujourd", "en tournee",
             "en cours de distribution", "chez (le|votre) (livreur|facteur)", "confie au (livreur|facteur)", "pris en charge par (le|votre) livreur",
+            "vehicule .{0,20}pour (la )?livraison", "on fedex vehicle for delivery",
         ),
         St.PICKUP to re(
             "disponible (en|au|dans|pour|a la|a votre)", "pret a etre retire", "a retirer", "en attente de retrait", "attend en point",
-            "mis a disposition", "available for pick ?up", "ready for pick ?up", "disponible", "retrait possible",
+            "mis a disposition", "pret pour (l )?enlevement", "available for pick ?up", "ready for pick ?up", "disponible", "retrait possible",
         ),
         St.DELIVERED to re(
             "livree?s?(?![a-z])", "distribuee?s?(?![a-z])", "remis au destinataire", "(a ete|colis) recupere", "recupere par (le|son|votre) destinataire", "a ete retire", "colis retire",
@@ -209,7 +210,7 @@ object Extract {
         St.TAKEN to re("remis a (chronopost|la poste|colissimo|mondial relay|dpd|gls|ups|dhl|colis prive)", "pris en charge", "prise en charge", "deposee?(?![a-z])", "collecte", "remis au transporteur", "picked up", "enleve", "accepted"),
         St.TRANSIT to re(
             "transit", "achemin", "en cours", "plate-?forme", "centre de tri", "agence", "hub", "triee?(?![a-z])", "depart", "arrivee?(?![a-z])",
-            "expedie", "sorti", "traitement", "en route", "on its way", "in transit", "departed", "arrived", "processed", "douane",
+            "expedie", "sorti", "traitement", "bureau .{0,15}local", "local fedex office", "en route", "on its way", "in transit", "departed", "arrived", "processed", "douane",
         ),
     )
 
