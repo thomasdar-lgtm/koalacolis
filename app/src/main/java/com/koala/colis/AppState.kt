@@ -26,6 +26,8 @@ data class Draft(
     val outgoing: Boolean = false,
     val carrier: Carrier? = null,
     val postcode: String = "",
+    /** Élément de Koalanotes à relier. */
+    val ref: String = "",
 ) {
     /** Transporteur retenu : choisi à la main, sinon le plus probable. */
     val chosen get() = carrier ?: Carrier.detect(number).firstOrNull() ?: Carrier.OTHER
@@ -75,8 +77,13 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
         // Premier colis à recevoir saisi : son code postal devient le tien (si tu ne l'as pas encore réglé)
         if (c.needsCp && !d.outgoing && d.postcode.trim().length == 5 && myCp.isEmpty()) saveMyCp(d.postcode)
         val id = if (d.id == null) {
-            if (Store.state.value.any { it.number == num && !it.archived }) { msg("Ce colis est déjà suivi"); return }
-            val p = Parcel(number = num, carrier = c, name = d.name.trim(), outgoing = d.outgoing, postcode = d.postcode.trim())
+            Store.state.value.firstOrNull { it.number == num && !it.archived }?.let { deja ->
+                // Demandé depuis Koalanotes : on relie le colis déjà suivi
+                if (d.ref.isNotEmpty() && !deja.outgoing) { Store.update(deja.id) { it.copy(ref = d.ref) }; msg("Colis déjà suivi : relié à ta note"); screen = Screen.Detail(deja.id) }
+                else msg("Ce colis est déjà suivi")
+                return
+            }
+            val p = Parcel(number = num, carrier = c, name = d.name.trim(), outgoing = d.outgoing, postcode = d.postcode.trim(), ref = d.ref)
             Store.add(p); p.id
         } else {
             val old = Store.get(d.id)
@@ -160,6 +167,7 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
         }
         val data = intent.data
         if (intent.action == Intent.ACTION_VIEW && data?.scheme == "koalacolis") {
+            data.getQueryParameter("id")?.let { id -> screen = if (Store.get(id) != null) Screen.Detail(id) else Screen.Home; return }
             val num = Carrier.clean(data.getQueryParameter("n") ?: "")
             if (num.isNotEmpty()) Store.state.value.firstOrNull { it.number == num }?.let { screen = Screen.Detail(it.id); return }
             screen = Screen.Edit(Draft(
@@ -167,6 +175,7 @@ class AppState(private val ctx: Context, private val scope: CoroutineScope) {
                 outgoing = data.getQueryParameter("envoi") != "0",
                 carrier = data.getQueryParameter("transporteur")?.let { t -> Carrier.entries.firstOrNull { it.name.equals(t, true) } },
                 postcode = cpFor(data.getQueryParameter("envoi") != "0", data.getQueryParameter("cp") ?: ""),
+                ref = data.getQueryParameter("ref") ?: "",
             ))
             return
         }

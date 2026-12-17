@@ -38,6 +38,8 @@ data class Parcel(
     val archived: Boolean = false,
     /** Livraison prévue annoncée par le transporteur (0 = inconnue). */
     val eta: Long = 0,
+    /** Élément de Koalanotes à l'origine de ce colis (vide sinon). */
+    val ref: String = "",
 ) {
     val title get() = name.ifBlank { carrier.label }
     val done get() = status == St.DELIVERED
@@ -81,7 +83,7 @@ object Store {
         val tmp = File(f.parentFile, f.name + ".tmp")
         tmp.writeText(encode(list))
         tmp.renameTo(f)
-        appCtx?.let { c -> runCatching { ParcelWidget.updateAll(c) } }
+        appCtx?.let { c -> runCatching { ParcelWidget.updateAll(c) }; Suivi.changed(c) }
     }
 
     fun encode(list: List<Parcel>): String = JSONArray().apply {
@@ -90,7 +92,7 @@ object Store {
                 put("id", p.id); put("number", p.number); put("carrier", p.carrier.name); put("name", p.name)
                 put("outgoing", p.outgoing); put("postcode", p.postcode); put("created", p.created)
                 put("status", p.status.name); put("lastCheck", p.lastCheck); put("lastError", p.lastError ?: "")
-                put("archived", p.archived); put("eta", p.eta)
+                put("archived", p.archived); put("eta", p.eta); put("ref", p.ref)
                 put("events", JSONArray().apply {
                     p.events.forEach { e -> put(JSONObject().put("t", e.t).put("label", e.label).put("place", e.place)) }
                 })
@@ -113,7 +115,7 @@ object Store {
                     val e = ev.getJSONObject(j); Ev(e.getLong("t"), e.getString("label"), e.optString("place"))
                 },
                 lastCheck = o.optLong("lastCheck"), lastError = o.optString("lastError").ifBlank { null },
-                archived = o.optBoolean("archived"), eta = o.optLong("eta"),
+                archived = o.optBoolean("archived"), eta = o.optLong("eta"), ref = o.optString("ref"),
             )
         }
     }
