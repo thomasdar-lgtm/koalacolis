@@ -62,6 +62,11 @@
                 <action android:name="com.koala.colis.AJOUT_ENVOI" />
             </intent-filter>
         </receiver>
+        <!-- Envois de KoaLabel avec accusé de réception (vérifié dans Envois.kt) -->
+        <provider
+            android:name=".EnvoiProvider"
+            android:authorities="com.koala.colis.envois"
+            android:exported="true" />
         <!-- Avancement des colis à recevoir, pour Koalanotes seulement (vérifié dans Suivi.kt) -->
         <provider
             android:name=".SuiviProvider"

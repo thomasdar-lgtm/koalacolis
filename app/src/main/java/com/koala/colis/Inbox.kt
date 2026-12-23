@@ -28,6 +28,7 @@ object Inbox {
                     postcode = p.postcode.ifBlank { postcode },
                     name = p.name.ifBlank { nom },
                     outgoing = true,
+                    archived = false,
                 )
             }
             existing.id
