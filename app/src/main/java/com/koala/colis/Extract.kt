@@ -183,9 +183,9 @@ object Extract {
         St.INFO to re("bientot disponible sur (notre|le) reseau", "disponible sur notre reseau"),
         // Colis Privé : « Votre colis va être prochainement déposé en Point Relais » = le livreur l'y apporte
         St.OUT to re("(va etre|sera) (prochainement )?depose en (point )?relais"),
-        St.DELIVERED to re("livraison en lieu sur", "livre en lieu sur", "depose a l endroit demande", "deposee? en lieu sur"),
+        St.DELIVERED to re("vous a ete remis", "livraison en lieu sur", "livre en lieu sur", "depose a l endroit demande", "deposee? en lieu sur"),
         St.ISSUE to re(
-            "n a pas pu etre (livre|distribue|remis)", "pas pu etre (livre|distribue)", "non (livre|distribue)", "echec",
+            "n a pas pu etre (livre|distribue|remis)", "pas pu (vous )?livrer", "tente de (vous )?livrer", "pas pu etre (livre|distribue)", "non (livre|distribue)", "echec",
             "incident", "anomalie", "retour(ne)? (a|vers) l expediteur", "en retour", "refuse", "adresse (incomplete|incorrecte|erronee)",
             "endommage", "avis de passage", "destinataire absent", "bloque", "retenu", "perdu", "delivery attempt", "exception",
         ),
@@ -195,7 +195,7 @@ object Extract {
             "vehicule .{0,20}pour (la )?livraison", "on fedex vehicle for delivery",
         ),
         St.PICKUP to re(
-            "disponible (en|au|dans|pour|a la|a votre)", "pret a etre retire", "a retirer", "en attente de retrait", "attend en point",
+            "disponible (en|au|dans|pour|a la|a votre)", "vous attend", "pret a etre retire", "a retirer", "en attente de retrait", "attend en point",
             "mis a disposition", "pret pour (l )?enlevement", "available for pick ?up", "ready for pick ?up", "disponible", "retrait possible",
         ),
         St.DELIVERED to re(

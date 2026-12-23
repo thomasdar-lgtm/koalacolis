@@ -256,4 +256,14 @@ class ExtractTest {
         assertEquals(St.OUT, Extract.statusOfEvents(ev))
         assertEquals(St.PICKUP, Extract.statusOf("Votre colis a été déposé en Point Relais, il est disponible"))
     }
+
+    @Test
+    fun colisPriveRelaisComplet() {
+        // Lignes réelles du tableau Colis Privé (diagnostic du 23/12/2026)
+        assertEquals(St.DELIVERED, Extract.statusOf("Votre colis vous a été remis au relais"))
+        assertEquals(St.PICKUP, Extract.statusOf("Votre colis vous attend au relais"))
+        assertEquals(St.ISSUE, Extract.statusOf("Nous n'avons pas pu livrer votre colis, il sera présenté dans les meilleurs délais"))
+        assertEquals(St.ISSUE, Extract.statusOf("Nous avons tenté de livrer votre colis."))
+        assertNull(Extract.statusOf("Mardi"))
+    }
 }
